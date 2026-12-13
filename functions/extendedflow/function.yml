@@ -1,0 +1,15 @@
+id: extendedflow
+name: Spec-Kit Extended Flow helpers
+version: "0.21.0"
+description: Resolve per-step model and reasoning effort from run inputs and model.config.json.
+functions:
+  - name: xf_model
+    handler: xf_model
+    min_args: 1
+    max_args: 1
+    description: "'<step-id>' | xf_model(inputs): run input > step entry > default entry > none."
+  - name: xf_effort
+    handler: xf_effort
+    min_args: 1
+    max_args: 1
+    description: "'<step-id>' | xf_effort(inputs): run input > step entry > default entry > none."

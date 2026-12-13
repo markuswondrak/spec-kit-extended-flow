@@ -18,7 +18,6 @@ RUNTIME_SCRIPTS = (
     "init-quick.py",
     "preserve-quick-review.py",
     "resolve-pr-template.py",
-    "load-models.py",
     "validate-route.py",
 )
 
@@ -33,10 +32,10 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
 
     def test_workflows_invoke_python_runtime_scripts_and_preserve_resolve_stdout_contract(self):
         expected = {
-            "workflow.yml": ("resolve-spec.py", "load-models.py", "validate-route.py"),
-            "feature-flow.yml": ("resolve-spec.py", "create-branch.py", "verify-spec.py", "check-converge.py", "load-models.py"),
-            "bugfix-workflow.yml": ("resolve-spec.py", "create-branch.py", "resolve-bug-context.py", "check-bug-verdict.py", "load-models.py"),
-            "quick-flow.yml": ("resolve-spec.py", "create-branch.py", "init-quick.py", "extract-verdict.py", "load-models.py"),
+            "workflow.yml": ("resolve-spec.py", "validate-route.py"),
+            "feature-flow.yml": ("resolve-spec.py", "create-branch.py", "verify-spec.py", "check-converge.py"),
+            "bugfix-workflow.yml": ("resolve-spec.py", "create-branch.py", "resolve-bug-context.py", "check-bug-verdict.py"),
+            "quick-flow.yml": ("resolve-spec.py", "create-branch.py", "init-quick.py", "extract-verdict.py"),
         }
         for workflow, scripts in expected.items():
             with self.subTest(workflow=workflow):
@@ -46,52 +45,18 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
                 for script in scripts:
                     self.assertIn(f"python3 {PRESET_PATH}/{script}", content)
 
-    def test_every_command_step_prefers_its_model_entry_then_falls_back_to_default(self):
-        """The workflow binding expresses step entry > default > agent default.
-
-        The workflow engine applies the ``default`` filter. Omitting any
-        additional fallback deliberately leaves the integration's agent default
-        in effect when neither config entry supplies a model.
-        """
-        for workflow in ("workflow.yml", "feature-flow.yml", "bugfix-workflow.yml", "quick-flow.yml"):
-            content = (ROOT / "workflows" / workflow).read_text(encoding="utf-8")
-            with self.subTest(workflow=workflow):
-                self.assertIn("id: load-models", content)
-                self.assertIn("load-models.py", content)
-                self.assertIn("output_format: json", content)
-
-            current_id = ""
-            expecting_model = False
-            for line_number, line in enumerate(content.splitlines(), start=1):
-                stripped = line.strip()
-                id_match = re.match(r"-?\s*id:\s*(\S+)", stripped)
-                if id_match:
-                    current_id = id_match.group(1)
-                    continue
-                if stripped.startswith("command:"):
-                    expecting_model = True
-                    continue
-                if stripped.startswith("model:"):
-                    with self.subTest(workflow=workflow, line=line_number):
-                        self.assertTrue(
-                            expecting_model,
-                            f"{workflow}:{line_number} has a model without a command step",
-                        )
-                        step_model = f"steps.load-models.output.data.{current_id}.model"
-                        default_model = "steps.load-models.output.data.default.model"
-                        expected = f"{{{{ {step_model} | default({default_model}) }}}}"
-                        self.assertEqual(stripped[len("model:"):].strip(), f'"{expected}"')
-                    expecting_model = False
-            with self.subTest(workflow=workflow):
-                self.assertFalse(expecting_model, f"{workflow} has a command step without a model")
-
-    def test_every_command_step_binds_reasoning_effort_like_model(self):
-        """Each command step binds reasoning_effort: step entry > default > unset."""
+    def test_every_command_step_resolves_model_and_effort_through_the_filter(self):
+        """Each command step binds both fields to xf_model/xf_effort with its own id."""
         for workflow in ("feature-flow.yml", "bugfix-workflow.yml", "quick-flow.yml"):
             content = (ROOT / "workflows" / workflow).read_text(encoding="utf-8")
-            commands = 0
-            bindings = 0
+            with self.subTest(workflow=workflow):
+                self.assertNotIn("load-models", content)
+                for name in ("model_config", "model", "reasoning_effort"):
+                    self.assertIn(f"\n  {name}:\n    type: string\n", content)
+
             current_id = ""
+            commands = 0
+            bindings = {"model": 0, "reasoning_effort": 0}
             for line_number, line in enumerate(content.splitlines(), start=1):
                 stripped = line.strip()
                 id_match = re.match(r"-?\s*id:\s*(\S+)", stripped)
@@ -99,16 +64,25 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
                     current_id = id_match.group(1)
                 elif stripped.startswith("command:"):
                     commands += 1
-                elif stripped.startswith("reasoning_effort:"):
-                    bindings += 1
-                    step_value = f"steps.load-models.output.data.{current_id}.reasoning_effort"
-                    default_value = "steps.load-models.output.data.default.reasoning_effort"
-                    expected = f"{{{{ {step_value} | default({default_value}) }}}}"
-                    with self.subTest(workflow=workflow, line=line_number):
-                        self.assertEqual(stripped[len("reasoning_effort:"):].strip(), f'"{expected}"')
+                for field, function in (("model", "xf_model"), ("reasoning_effort", "xf_effort")):
+                    if stripped.startswith(f"{field}: "):
+                        bindings[field] += 1
+                        with self.subTest(workflow=workflow, line=line_number):
+                            self.assertEqual(
+                                stripped[len(field) + 1:].strip(),
+                                f'"{{{{ \'{current_id}\' | {function}(inputs) }}}}"',
+                            )
             with self.subTest(workflow=workflow):
                 self.assertGreater(commands, 0)
-                self.assertEqual(bindings, commands)
+                self.assertEqual(bindings, {"model": commands, "reasoning_effort": commands})
+
+    def test_router_passes_model_settings_to_every_child_flow(self):
+        content = (ROOT / "workflows" / "workflow.yml").read_text(encoding="utf-8")
+        self.assertNotIn("load-models", content)
+        for name in ("model_config", "model", "reasoning_effort"):
+            with self.subTest(input=name):
+                self.assertIn(f"\n  {name}:\n    type: string\n", content)
+                self.assertEqual(content.count(f'          {name}: "{{{{ inputs.{name} }}}}"'), 3)
 
     def test_quick_flow_plans_and_gates_before_implementing(self):
         content = (ROOT / "workflows" / "quick-flow.yml").read_text(encoding="utf-8")
@@ -137,7 +111,7 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
     def test_router_workflow_contracts(self):
         content = (ROOT / "workflows" / "workflow.yml").read_text(encoding="utf-8")
         self.assertIn('id: "spec-kit-extended-flow"', content)
-        self.assertIn('speckit_version: ">=1.3.3"', content)
+        self.assertIn('speckit_version: ">=1.4.0"', content)
         self.assertIn("id: validate-route", content)
         self.assertIn("type: decision", content)
         auto_route = content.index("id: auto-route")

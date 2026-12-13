@@ -10,6 +10,8 @@ from pathlib import Path
 
 SEMVER_PATTERN = re.compile(r"^v?([0-9]+)\.([0-9]+)\.([0-9]+)$")
 VERSION_PATTERN = re.compile(r'^(  version: )"[^"]+"', re.MULTILINE)
+FUNCTION_VERSION_PATTERN = re.compile(r'^(version: )"[^"]+"', re.MULTILINE)
+FUNCTION_FILE = "functions/extendedflow/function.yml"
 WORKFLOW_FILES = (
     "workflows/workflow.yml",
     "workflows/feature-flow.yml",
@@ -30,6 +32,7 @@ MANIFEST_FILES = (
     "bundle.yml",
     DELEGATION_PRESET_FILE,
     ANALYSIS_PRESET_FILE,
+    FUNCTION_FILE,
 )
 
 
@@ -67,14 +70,18 @@ def project_directory() -> Path:
     return root
 
 
+def version_pattern(path: Path) -> re.Pattern:
+    return FUNCTION_VERSION_PATTERN if path.name == "function.yml" else VERSION_PATTERN
+
+
 def version_from_manifest(path: Path) -> str:
-    match = VERSION_PATTERN.search(path.read_text(encoding="utf-8"))
+    match = version_pattern(path).search(path.read_text(encoding="utf-8"))
     return "" if match is None else match.group(0).split('"', 1)[1].rsplit('"', 1)[0]
 
 
 def update_manifest_version(path: Path, version: str) -> None:
     contents = path.read_text(encoding="utf-8")
-    updated_contents, count = VERSION_PATTERN.subn(rf'\1"{version}"', contents, count=1)
+    updated_contents, count = version_pattern(path).subn(rf'\1"{version}"', contents, count=1)
     if count:
         path.write_text(updated_contents, encoding="utf-8")
 
@@ -128,6 +135,7 @@ def main(arguments: list[str]) -> int:
     bundle_file = project_dir / "bundle.yml"
     delegation_file = project_dir / DELEGATION_PRESET_FILE
     analysis_file = project_dir / ANALYSIS_PRESET_FILE
+    function_file = project_dir / FUNCTION_FILE
     workflow_files = tuple(project_dir / name for name in WORKFLOW_FILES)
     manifests = (
         preset_file,
@@ -135,6 +143,7 @@ def main(arguments: list[str]) -> int:
         bundle_file,
         delegation_file,
         analysis_file,
+        function_file,
         *workflow_files,
     )
 

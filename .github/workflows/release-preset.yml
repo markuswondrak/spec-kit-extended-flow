@@ -96,9 +96,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          assets=("dist/spec-kit-extended-flow.zip")
+          cp "catalog/artifacts/extendedflow-functions-${VERSION}.zip" dist/extendedflow-functions.zip
+          assets=("dist/spec-kit-extended-flow.zip" "dist/extendedflow-functions.zip")
           for artifact in catalog/artifacts/*.zip; do
             assets+=("$artifact")
           done

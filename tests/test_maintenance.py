@@ -26,7 +26,6 @@ RUNTIME_SCRIPTS = {
     "init-quick.py",
     "preserve-quick-review.py",
     "resolve-pr-template.py",
-    "load-models.py",
     "validate-route.py",
 }
 
@@ -104,8 +103,10 @@ class MaintenanceScriptTests(unittest.TestCase):
         self.assertEqual((first.returncode, first.stderr), (0, ""))
         self.assertEqual((second.returncode, second.stderr), (0, ""))
         self.assertEqual(first_digests, second_digests)
-        self.assertEqual(len(artifacts), 5)
-        self.assertIn("extension.yml", archive_contents[next(name for name in archive_contents if name.startswith("extendedflow-"))])
+        self.assertEqual(len(artifacts), 6)
+        function_archive = next(name for name in archive_contents if name.startswith("extendedflow-functions-"))
+        self.assertEqual(set(archive_contents[function_archive]), {"function.yml", "__init__.py"})
+        self.assertIn("extension.yml", archive_contents[next(name for name in archive_contents if name.startswith("extendedflow-") and "functions" not in name)])
         preset_archive = next(name for name in archive_contents if name.startswith("spec-kit-extended-flow-") and "bundle" not in name)
         self.assertTrue({f"scripts/{script}" for script in RUNTIME_SCRIPTS} <= set(archive_contents[preset_archive]))
         self.assertIn("model.config.json", archive_contents[preset_archive])

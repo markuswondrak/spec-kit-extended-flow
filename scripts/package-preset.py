@@ -20,7 +20,6 @@ RUNTIME_SCRIPTS = (
     "init-quick.py",
     "preserve-quick-review.py",
     "resolve-pr-template.py",
-    "load-models.py",
     "validate-route.py",
 )
 

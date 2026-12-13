@@ -32,6 +32,7 @@ This is a **Spec-Kit preset, extension, and bundle**, not an application. It def
 | `scripts/` | Python 3 stdlib runtime and repository-maintenance scripts |
 | `commands/` | Agent system prompts (documentation, documentation-init, finish, quick-plan, quick-implement, quick-review, doc-check) |
 | `templates/` | Structured output templates (review-findings, documentation) |
+| `functions/extendedflow/` | Spec-Kit workflow function package: `xf_model` / `xf_effort` resolve per-step model and reasoning effort (installed separately; bundles cannot ship functions) |
 | `tests/` | Python stdlib unittest suites for runtime scripts and workflow structure |
 
 ### Scripts
@@ -47,7 +48,6 @@ This is a **Spec-Kit preset, extension, and bundle**, not an application. It def
 | `scripts/init-quick.py` | Reads the run's `inputs.json`/`resolved-spec.txt` and creates or reuses a Quick Flow feature directory and `feature.json` pointer (`type: "quick"`) |
 | `scripts/preserve-quick-review.py` | Commits Quick Flow work before a failed review's resolution gate |
 | `scripts/resolve-pr-template.py` | Discovers a pull-request template in the downstream project using GitHub-standard search paths |
-| `scripts/load-models.py` | Resolves the per-step model config (`model.config.json`) into `load-models.output.data` for each flow |
 | `scripts/validate-route.py` | Validates router `flow` and `confidence_threshold` inputs and safely loads optional `docs/architecture/overview.md` and `AGENTS.md` context |
 | `scripts/package-preset.py` | Builds the preset ZIP package |
 | `scripts/build-catalog.py` | Builds deterministic project-owned HTTPS catalog archives under `catalog/artifacts/` and syncs catalog version pins |

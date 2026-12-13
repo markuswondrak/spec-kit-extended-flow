@@ -10,7 +10,7 @@ preset:
   license: "MIT"
 
 requires:
-  speckit_version: ">=1.3.3"
+  speckit_version: ">=1.4.0"
 
 provides:
   templates:

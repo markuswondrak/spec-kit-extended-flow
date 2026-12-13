@@ -4,7 +4,7 @@ Extended Flow is a family of composable flows. Each flow is a self-contained pip
 
 Shell steps only interpolate the engine-validated `context.run_id`. User-provided `spec`, `file`, and `issue` text and step stdout are read from the engine-owned run directory (`.specify/workflows/runs/<run_id>/`) instead of being spliced into the command line, so backticks, `$(...)`, and other shell metacharacters in issue bodies can never be executed as shell syntax.
 
-Every flow starts with a `load-models` shell step that resolves model and reasoning-effort overrides from `model.config.json` (see [Reference](reference.md#per-step-models)). For each field, a command step uses its own entry first, then the top-level `default` entry, then its integration's agent default.
+Every command step resolves its `model` and `reasoning_effort` with the `xf_model` / `xf_effort` workflow functions (see [Reference](reference.md#per-step-models)). For each field the run input wins, then the step's entry in `model.config.json`, then its `default` entry, then the integration's agent default.
 
 The bundle also installs the `analysis-report` preset, which wraps `speckit.analyze` so its report is persisted to `FEATURE_DIR/analysis.md` and the Feature Flow's analysis gate has something to review. See [Reference](reference.md#analysis-report).
 
@@ -12,12 +12,11 @@ The bundle also installs the `sub-agent-delegation` preset, which prepends a mec
 
 ## Router (`spec-kit-extended-flow`)
 
-`workflows/workflow.yml` is the entry router (`requires.speckit_version: ">=1.3.3"`). It validates routing inputs and optional project context via `scripts/validate-route.py`, then either dispatches directly when `flow` is set (`feature`, `bugfix`, or `quick`) or runs a `decision` step (`classify-flow`) when `flow` is empty.
+`workflows/workflow.yml` is the entry router (`requires.speckit_version: ">=1.4.0"`). It validates routing inputs and optional project context via `scripts/validate-route.py`, then either dispatches directly when `flow` is set (`feature`, `bugfix`, or `quick`) or runs a `decision` step (`classify-flow`) when `flow` is empty.
 
 | Step | Type | Description |
 |------|------|-------------|
 | `resolve-spec` | shell | Resolves `spec`/`file`/`issue` from the run directory |
-| `load-models` | shell | Loads per-step model overrides from `model.config.json` |
 | `validate-route` | shell | Validates `flow` and `confidence_threshold`; optionally loads `docs/architecture/overview.md` and `AGENTS.md` |
 | `classify-flow` | decision | *(auto-route only)* Chooses `feature`, `bugfix`, or `quick` using `spec-kit-decision-step` |
 | `route-gate` | gate | *(low or missing confidence only)* Lets the operator pick `[feature, bugfix, quick, abort]` |
@@ -55,7 +54,6 @@ flowchart TD
 | Step | Type | Description |
 |------|------|-------------|
 | `resolve-spec` | shell | Resolves the run's `spec`/`file`/`issue` inputs (issue title, body, and comments) to spec content |
-| `load-models` | shell | Loads per-step model overrides from `model.config.json` |
 | `create-branch` | shell | *(issue only)* Creates `feature/<issue>-<slug>` branch |
 | `specify` | command | Generates the specification from your input |
 | `verify-spec` | shell | Confirms the specification was actually written |
@@ -140,7 +138,6 @@ flowchart TD
 | Step | Type | Description |
 |------|------|-------------|
 | `resolve-spec` | shell | Resolves the run's `spec`/`file`/`issue` inputs (issue title, body, and comments) to instruction content |
-| `load-models` | shell | Loads per-step model overrides from `model.config.json` |
 | `create-branch` | shell | *(issue only)* Creates `feature/<issue>-<slug>` branch |
 | `init-quick` | shell | Creates or reuses the feature directory and writes `feature.json` with `type: "quick"` |
 | `quick-plan` | command | Produces a minimal `plan.md` from the instruction |

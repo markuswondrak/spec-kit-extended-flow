@@ -10,6 +10,7 @@ from pathlib import Path
 
 SEMVER_PATTERN = re.compile(r"^v?([0-9]+)\.([0-9]+)\.([0-9]+)$")
 TOP_LEVEL_VERSION_PATTERN = re.compile(r'^  version:.*"([^"]+)"')
+FUNCTION_VERSION_PATTERN = re.compile(r'^version:.*"([^"]+)"')
 BUNDLE_SECTIONS = ("extensions", "presets", "workflows")
 MANIFEST_FILES = (
     "preset.yml",
@@ -17,6 +18,7 @@ MANIFEST_FILES = (
     "bundle.yml",
     "presets/sub-agent-delegation/preset.yml",
     "presets/analysis-report/preset.yml",
+    "functions/extendedflow/function.yml",
 )
 WORKFLOW_FILES = {
     "workflows/workflow.yml": "spec-kit-extended-flow",
@@ -56,8 +58,9 @@ def report(failures: list[str]) -> None:
 
 
 def manifest_version(path: Path) -> str:
+    pattern = FUNCTION_VERSION_PATTERN if path.name == "function.yml" else TOP_LEVEL_VERSION_PATTERN
     for line in path.read_text(encoding="utf-8").splitlines():
-        match = TOP_LEVEL_VERSION_PATTERN.match(line)
+        match = pattern.match(line)
         if match:
             return "".join(match.group(1).split())
     return ""
@@ -156,6 +159,7 @@ def check_artifacts(root: Path, version: str, failures: list[str]) -> None:
         root / "catalog" / "artifacts" / f"spec-kit-extended-flow-{version}.zip",
         root / "catalog" / "artifacts" / f"sub-agent-delegation-{version}.zip",
         root / "catalog" / "artifacts" / f"analysis-report-{version}.zip",
+        root / "catalog" / "artifacts" / f"extendedflow-functions-{version}.zip",
         root / "catalog" / "artifacts" / f"spec-kit-extended-flow-bundle-{version}.zip",
         root / "dist" / "spec-kit-extended-flow.zip",
     )

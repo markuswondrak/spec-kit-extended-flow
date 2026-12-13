@@ -8,7 +8,7 @@ workflow:
   description: "The Quick Flow: lightweight pipeline for trivial, well-defined changes (label renames, message additions, small tweaks). Produces a minimal plan reviewed at a human gate, implements its approved scope, runs a self-fixing review in a single pass, then ships, escalates, or aborts explicitly. No spec or task-list generation."
 
 requires:
-  speckit_version: ">=1.3.3"
+  speckit_version: ">=1.4.0"
 
 inputs:
   spec:
@@ -36,16 +36,21 @@ inputs:
     required: false
     default: ""
     prompt: "Path to a per-step model config JSON (defaults to ./model.config.json, then the preset default)"
+  model:
+    type: string
+    required: false
+    default: ""
+    prompt: "Model for every command step of this run (overrides model.config.json; empty = use the config)"
+  reasoning_effort:
+    type: string
+    required: false
+    default: ""
+    prompt: "Reasoning effort for every command step of this run (overrides model.config.json; empty = use the config)"
 
 steps:
   - id: resolve-spec
     type: shell
     run: python3 .specify/presets/spec-kit-extended-flow/scripts/resolve-spec.py "{{ context.run_id }}"
-
-  - id: load-models
-    type: shell
-    run: python3 .specify/presets/spec-kit-extended-flow/scripts/load-models.py "{{ context.run_id }}"
-    output_format: json
 
   - id: create-branch
     type: if
@@ -62,8 +67,8 @@ steps:
   - id: quick-plan
     command: speckit.extendedflow.quick-plan
     integration: "{{ inputs.integration }}"
-    model: "{{ steps.load-models.output.data.quick-plan.model | default(steps.load-models.output.data.default.model) }}"
-    reasoning_effort: "{{ steps.load-models.output.data.quick-plan.reasoning_effort | default(steps.load-models.output.data.default.reasoning_effort) }}"
+    model: "{{ 'quick-plan' | xf_model(inputs) }}"
+    reasoning_effort: "{{ 'quick-plan' | xf_effort(inputs) }}"
     input:
       args: "{{ steps.resolve-spec.output.stdout }}"
 
@@ -76,16 +81,16 @@ steps:
   - id: quick-implement
     command: speckit.extendedflow.quick-implement
     integration: "{{ inputs.integration }}"
-    model: "{{ steps.load-models.output.data.quick-implement.model | default(steps.load-models.output.data.default.model) }}"
-    reasoning_effort: "{{ steps.load-models.output.data.quick-implement.reasoning_effort | default(steps.load-models.output.data.default.reasoning_effort) }}"
+    model: "{{ 'quick-implement' | xf_model(inputs) }}"
+    reasoning_effort: "{{ 'quick-implement' | xf_effort(inputs) }}"
     input:
       args: "{{ steps.resolve-spec.output.stdout }}"
 
   - id: quick-review
     command: speckit.extendedflow.quick-review
     integration: "{{ inputs.integration }}"
-    model: "{{ steps.load-models.output.data.quick-review.model | default(steps.load-models.output.data.default.model) }}"
-    reasoning_effort: "{{ steps.load-models.output.data.quick-review.reasoning_effort | default(steps.load-models.output.data.default.reasoning_effort) }}"
+    model: "{{ 'quick-review' | xf_model(inputs) }}"
+    reasoning_effort: "{{ 'quick-review' | xf_effort(inputs) }}"
 
   - id: quick-review-verdict
     type: shell
@@ -110,13 +115,13 @@ steps:
           - id: doc-check-partial
             command: speckit.extendedflow.doc-check
             integration: "{{ inputs.integration }}"
-            model: "{{ steps.load-models.output.data.doc-check-partial.model | default(steps.load-models.output.data.default.model) }}"
-            reasoning_effort: "{{ steps.load-models.output.data.doc-check-partial.reasoning_effort | default(steps.load-models.output.data.default.reasoning_effort) }}"
+            model: "{{ 'doc-check-partial' | xf_model(inputs) }}"
+            reasoning_effort: "{{ 'doc-check-partial' | xf_effort(inputs) }}"
           - id: finish-partial
             command: speckit.extendedflow.finish
             integration: "{{ inputs.integration }}"
-            model: "{{ steps.load-models.output.data.finish-partial.model | default(steps.load-models.output.data.default.model) }}"
-            reasoning_effort: "{{ steps.load-models.output.data.finish-partial.reasoning_effort | default(steps.load-models.output.data.default.reasoning_effort) }}"
+            model: "{{ 'finish-partial' | xf_model(inputs) }}"
+            reasoning_effort: "{{ 'finish-partial' | xf_effort(inputs) }}"
             input:
               args: "{{ context.run_id }}"
         else:
@@ -127,12 +132,12 @@ steps:
       - id: doc-check
         command: speckit.extendedflow.doc-check
         integration: "{{ inputs.integration }}"
-        model: "{{ steps.load-models.output.data.doc-check.model | default(steps.load-models.output.data.default.model) }}"
-        reasoning_effort: "{{ steps.load-models.output.data.doc-check.reasoning_effort | default(steps.load-models.output.data.default.reasoning_effort) }}"
+        model: "{{ 'doc-check' | xf_model(inputs) }}"
+        reasoning_effort: "{{ 'doc-check' | xf_effort(inputs) }}"
       - id: finish
         command: speckit.extendedflow.finish
         integration: "{{ inputs.integration }}"
-        model: "{{ steps.load-models.output.data.finish.model | default(steps.load-models.output.data.default.model) }}"
-        reasoning_effort: "{{ steps.load-models.output.data.finish.reasoning_effort | default(steps.load-models.output.data.default.reasoning_effort) }}"
+        model: "{{ 'finish' | xf_model(inputs) }}"
+        reasoning_effort: "{{ 'finish' | xf_effort(inputs) }}"
         input:
           args: "{{ context.run_id }}"

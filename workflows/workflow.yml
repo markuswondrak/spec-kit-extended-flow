@@ -8,7 +8,7 @@ workflow:
   description: "Entry router for Spec-Kit Extended Flow. Validates optional routing overrides, classifies the request with the decision step when flow is omitted, pauses at a confidence gate on low or missing confidence, and dispatches to spec-kit-feature-flow, spec-kit-bugfix-flow, or spec-kit-quick-flow."
 
 requires:
-  speckit_version: ">=1.3.3"
+  speckit_version: ">=1.4.0"
 
 inputs:
   spec:
@@ -46,6 +46,16 @@ inputs:
     required: false
     default: ""
     prompt: "Path to a per-step model config JSON (defaults to ./model.config.json, then the preset default)"
+  model:
+    type: string
+    required: false
+    default: ""
+    prompt: "Model for every command step of this run (overrides model.config.json; empty = use the config)"
+  reasoning_effort:
+    type: string
+    required: false
+    default: ""
+    prompt: "Reasoning effort for every command step of this run (overrides model.config.json; empty = use the config)"
 
 steps:
   - id: validate-route
@@ -56,11 +66,6 @@ steps:
   - id: resolve-spec
     type: shell
     run: python3 .specify/presets/spec-kit-extended-flow/scripts/resolve-spec.py "{{ context.run_id }}"
-
-  - id: load-models
-    type: shell
-    run: python3 .specify/presets/spec-kit-extended-flow/scripts/load-models.py "{{ context.run_id }}"
-    output_format: json
 
   - id: auto-route
     type: if
@@ -104,6 +109,8 @@ steps:
           issue: "{{ inputs.issue }}"
           integration: "{{ inputs.integration }}"
           model_config: "{{ inputs.model_config }}"
+          model: "{{ inputs.model }}"
+          reasoning_effort: "{{ inputs.reasoning_effort }}"
 
   - id: dispatch-bugfix
     type: if
@@ -118,6 +125,8 @@ steps:
           issue: "{{ inputs.issue }}"
           integration: "{{ inputs.integration }}"
           model_config: "{{ inputs.model_config }}"
+          model: "{{ inputs.model }}"
+          reasoning_effort: "{{ inputs.reasoning_effort }}"
 
   - id: dispatch-quick
     type: if
@@ -132,3 +141,5 @@ steps:
           issue: "{{ inputs.issue }}"
           integration: "{{ inputs.integration }}"
           model_config: "{{ inputs.model_config }}"
+          model: "{{ inputs.model }}"
+          reasoning_effort: "{{ inputs.reasoning_effort }}"
