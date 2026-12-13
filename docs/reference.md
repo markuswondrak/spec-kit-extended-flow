@@ -90,13 +90,7 @@ For each field the first non-empty value wins:
 
 No fixed step list is maintained; config keys are simply the step ids in the flow.
 
-The functions need Spec-Kit `>=1.4.0`. Bundles cannot ship workflow functions yet ([github/spec-kit#5831](https://github.com/github/spec-kit/issues/5831)), so install them once per project:
-
-```bash
-specify workflow function add extendedflow --from https://github.com/markuswondrak/spec-kit-extended-flow/releases/latest/download/extendedflow-functions.zip
-```
-
-Spec-Kit does not check filter names when a workflow is added; if the package is missing, the first command step fails with an unknown-filter error.
+Install the package as described in the [Quickstart](../README.md#quickstart).
 
 The config is a flat object keyed by workflow step id, each value an object with an optional `model` and an optional `reasoning_effort`:
 

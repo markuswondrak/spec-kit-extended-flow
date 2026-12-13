@@ -40,11 +40,11 @@ specify extension enable git
 
 **Router fails in `validate-route`:** Check `--input flow` (must be empty, `feature`, `bugfix`, or `quick`) and `--input confidence_threshold` (must be a number between `0.0` and `1.0`). Invalid values abort before any decision call.
 
-**Command step fails with an unknown `xf_model` or `xf_effort` filter:** The workflow functions are not installed. Bundles cannot ship them yet, so install them once: `specify workflow function add extendedflow --from https://github.com/markuswondrak/spec-kit-extended-flow/releases/latest/download/extendedflow-functions.zip`. Spec-Kit does not check filter names when a workflow is added, so this only shows when the first command step runs.
+**Command step fails with an unknown `xf_model` or `xf_effort` filter:** The workflow functions are not installed; see the [Quickstart](../README.md#quickstart). Spec-Kit does not check filter names when a workflow is added, so this only shows when the first command step runs.
 
 **Command step fails with `xf_model: Model config ...`:** `model.config.json` (or the file passed as `model_config`) is invalid: not JSON, not an object, an entry that is not an object, or a non-string `model` / `reasoning_effort`. Fix the file and re-run.
 
-**Router decision step missing or incompatible:** The router requires Spec-Kit `>=1.4.0` and the decision step installed via `specify workflow step add decision --from <release-zip>`.
+**Router decision step missing or incompatible:** The router requires the decision step installed via `specify workflow step add decision --from <release-zip>`.
 
 **Workflow not found by ID:** Install it: `specify workflow add .specify/presets/spec-kit-extended-flow/workflows/workflow.yml` (and `feature-flow.yml` for the Feature Flow child workflow).
 

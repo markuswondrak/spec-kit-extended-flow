@@ -70,9 +70,6 @@ specify preset catalog add "$CATALOG/preset-catalog.json" --name spec-kit-extend
 specify workflow catalog add "$CATALOG/workflow-catalog.json" --name spec-kit-extended-flow
 specify bundle catalog add "$CATALOG/bundle-catalog.json" --id spec-kit-extended-flow --priority 1
 specify bundle install spec-kit-extended-flow
-#   Workflow functions resolve per-step models; bundles cannot ship them yet
-#   (github/spec-kit#5831), so install them separately:
-specify workflow function add extendedflow --from https://github.com/markuswondrak/spec-kit-extended-flow/releases/latest/download/extendedflow-functions.zip
 
 # Option B — For developers of this flow (local checkout)
 #   Spec-Kit's bundle installer resolves extensions through the extension
@@ -82,9 +79,13 @@ specify extension add --dev .
 specify preset add --dev .
 # `--from` expects a ZIP package URL; do not pass a bare repository URL.
 specify bundle install .
-specify workflow function add extendedflow --dev functions/extendedflow
 
-# 2. Run the Router (requires decision step for auto-routing; see Prerequisites)
+# 2. Install the workflow functions every flow needs. Bundles cannot ship
+#    them yet (github/spec-kit#5831). From a local checkout, use
+#    `--dev functions/extendedflow` instead of `--from`.
+specify workflow function add extendedflow --from https://github.com/markuswondrak/spec-kit-extended-flow/releases/latest/download/extendedflow-functions.zip
+
+# 3. Run the Router (requires decision step for auto-routing; see Prerequisites)
 specify workflow run spec-kit-extended-flow \
   --input spec="Build a REST API for managing todos with CRUD operations"
 
@@ -157,7 +158,7 @@ Quick Flow creates the same branch naming and uses `chore:` as the commit prefix
 <details>
 <summary><strong>Manual installation (granular control)</strong></summary>
 
-If you prefer to install preset, extension, and workflows separately:
+If you prefer to install preset, extension, and workflows separately (replaces Quickstart step 1; the remaining steps still apply):
 
 ```bash
 # 1. Install Spec-Kit's standard bug extension
@@ -185,9 +186,6 @@ specify workflow add .specify/presets/spec-kit-extended-flow/workflows/feature-f
 specify workflow add .specify/presets/spec-kit-extended-flow/workflows/bugfix-workflow.yml
 specify workflow add .specify/presets/spec-kit-extended-flow/workflows/quick-flow.yml
 
-# 5. Install the workflow functions (per-step model resolution)
-specify workflow function add extendedflow --from https://github.com/markuswondrak/spec-kit-extended-flow/releases/latest/download/extendedflow-functions.zip
-
 # Or install the complete bundle with a pinned version:
 specify bundle install spec-kit-extended-flow --version 2.1.0
 ```
@@ -196,7 +194,7 @@ specify bundle install spec-kit-extended-flow --version 2.1.0
 <details>
 <summary><strong>Local development</strong></summary>
 
-For development on a checkout of this repository, use the two-step process:
+For development on a checkout of this repository, replace Quickstart step 1 with this two-step process:
 
 ```bash
 # 1. Install the extension locally (dev mode)
@@ -204,9 +202,6 @@ specify extension add --dev .
 
 # 2. Install the bundle (extension is skipped as already installed)
 specify bundle install .
-
-# 3. Install the workflow functions (not part of the bundle)
-specify workflow function add extendedflow --dev functions/extendedflow
 ```
 
 **Why two steps?** When installing the bundle from a local path, Spec-Kit still resolves each declared component through its catalog stack (a local bundle source supplies only the manifest). Installing the extension with `--dev` first makes the bundler detect it as already present and skip it. With the [project-owned HTTPS catalog](#quickstart) registered, the normal one-line `specify bundle install spec-kit-extended-flow` works instead. See [Spec-Kit #3058](https://github.com/github/spec-kit/issues/3058) for the design rationale.
@@ -278,7 +273,7 @@ In addition to `spec`, `file`, `issue`, `integration`, `model_config`, `model`, 
 | `flow` | String | `""` | Optional override: `feature`, `bugfix`, or `quick`. Empty auto-routes via the `decision` step. |
 | `confidence_threshold` | String | `"0.8"` | Float in `[0.0, 1.0]`. Missing or `<=` confidence pauses at `route-gate`. |
 
-Optional routing context is read safely from `docs/architecture/overview.md` and `AGENTS.md` when present (missing files are ignored). Auto-routing requires Spec-Kit `>=1.4.0` and the decision step (`specify workflow step add decision --from <release-zip>`).
+Optional routing context is read safely from `docs/architecture/overview.md` and `AGENTS.md` when present (missing files are ignored). Auto-routing requires the decision step (`specify workflow step add decision --from <release-zip>`).
 
 ### Prerequisites
 
@@ -300,7 +295,7 @@ specify init
 
 The workflows assume your project is already initialized and has a constitution in place. The plan step infers tech stack/architecture from your existing project — no planning constraints input needed at runtime.
 
-The installed flows require `python3` on `PATH`, not Bash or Unix utilities such as `jq`, `zip`, `sed`, or `find`. Issue-based runs also require authenticated `gh`, and issue branch creation requires `git`. Windows runtime execution has not been verified, so Windows support is not claimed.
+The installed flows require Spec-Kit `>=1.4.0` and `python3` on `PATH`, not Bash or Unix utilities such as `jq`, `zip`, `sed`, or `find`. Issue-based runs also require authenticated `gh`, and issue branch creation requires `git`. Windows runtime execution has not been verified, so Windows support is not claimed.
 
 `speckit.extendedflow.project-init` analyzes your codebase, generates project-specific template overrides, and **automatically disables spec-kit's git extension** to prevent the incompatibility described in [docs/troubleshooting.md](docs/troubleshooting.md#git-extension-compatibility).
 

@@ -32,7 +32,7 @@ This is a **Spec-Kit preset, extension, and bundle**, not an application. It def
 | `scripts/` | Python 3 stdlib runtime and repository-maintenance scripts |
 | `commands/` | Agent system prompts (documentation, documentation-init, finish, quick-plan, quick-implement, quick-review, doc-check) |
 | `templates/` | Structured output templates (review-findings, documentation) |
-| `functions/extendedflow/` | Spec-Kit workflow function package: `xf_model` / `xf_effort` resolve per-step model and reasoning effort (installed separately; bundles cannot ship functions) |
+| `functions/extendedflow/` | Spec-Kit workflow function package: `xf_model` / `xf_effort` resolve per-step model and reasoning effort |
 | `tests/` | Python stdlib unittest suites for runtime scripts and workflow structure |
 
 ### Scripts

@@ -4,7 +4,7 @@ Extended Flow is a family of composable flows. Each flow is a self-contained pip
 
 Shell steps only interpolate the engine-validated `context.run_id`. User-provided `spec`, `file`, and `issue` text and step stdout are read from the engine-owned run directory (`.specify/workflows/runs/<run_id>/`) instead of being spliced into the command line, so backticks, `$(...)`, and other shell metacharacters in issue bodies can never be executed as shell syntax.
 
-Every command step resolves its `model` and `reasoning_effort` with the `xf_model` / `xf_effort` workflow functions (see [Reference](reference.md#per-step-models)). For each field the run input wins, then the step's entry in `model.config.json`, then its `default` entry, then the integration's agent default.
+Every command step resolves its `model` and `reasoning_effort` with workflow functions; see [Per-step models](reference.md#per-step-models).
 
 The bundle also installs the `analysis-report` preset, which wraps `speckit.analyze` so its report is persisted to `FEATURE_DIR/analysis.md` and the Feature Flow's analysis gate has something to review. See [Reference](reference.md#analysis-report).
 
@@ -12,7 +12,7 @@ The bundle also installs the `sub-agent-delegation` preset, which prepends a mec
 
 ## Router (`spec-kit-extended-flow`)
 
-`workflows/workflow.yml` is the entry router (`requires.speckit_version: ">=1.4.0"`). It validates routing inputs and optional project context via `scripts/validate-route.py`, then either dispatches directly when `flow` is set (`feature`, `bugfix`, or `quick`) or runs a `decision` step (`classify-flow`) when `flow` is empty.
+`workflows/workflow.yml` is the entry router. It validates routing inputs and optional project context via `scripts/validate-route.py`, then either dispatches directly when `flow` is set (`feature`, `bugfix`, or `quick`) or runs a `decision` step (`classify-flow`) when `flow` is empty.
 
 | Step | Type | Description |
 |------|------|-------------|
