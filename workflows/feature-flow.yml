@@ -8,7 +8,7 @@ workflow:
   description: "Child workflow — Feature Flow: SDD lifecycle with a Spec-Kit convergence loop and documentation reconciliation. Runs specification, planning, tasks, a consistency analysis, implementation, implement/converge iterations until converged, and documentation reconciliation. When started from a GitHub issue, automatically creates a feature branch, cleans up temporary files, and opens a pull request."
 
 requires:
-  speckit_version: ">=1.1.3"
+  speckit_version: ">=1.3.3"
 
 inputs:
   spec:
@@ -58,6 +58,7 @@ steps:
     command: speckit.specify
     integration: "{{ inputs.integration }}"
     model: "{{ steps.load-models.output.data.specify.model | default(steps.load-models.output.data.default.model) }}"
+    reasoning_effort: "{{ steps.load-models.output.data.specify.reasoning_effort | default(steps.load-models.output.data.default.reasoning_effort) }}"
     input:
       args: "{{ steps.resolve-spec.output.stdout }}"
 
@@ -75,6 +76,7 @@ steps:
     command: speckit.plan
     integration: "{{ inputs.integration }}"
     model: "{{ steps.load-models.output.data.plan.model | default(steps.load-models.output.data.default.model) }}"
+    reasoning_effort: "{{ steps.load-models.output.data.plan.reasoning_effort | default(steps.load-models.output.data.default.reasoning_effort) }}"
     input:
       args: "Infer the technical approach from the existing project. Reuse the current stack, architecture, test strategy, and quality constraints. Only introduce new dependencies, services, or infrastructure when required by the spec; document unresolved decisions as NEEDS CLARIFICATION."
 
@@ -88,11 +90,13 @@ steps:
     command: speckit.tasks
     integration: "{{ inputs.integration }}"
     model: "{{ steps.load-models.output.data.tasks.model | default(steps.load-models.output.data.default.model) }}"
+    reasoning_effort: "{{ steps.load-models.output.data.tasks.reasoning_effort | default(steps.load-models.output.data.default.reasoning_effort) }}"
 
   - id: analyze
     command: speckit.analyze
     integration: "{{ inputs.integration }}"
     model: "{{ steps.load-models.output.data.analyze.model | default(steps.load-models.output.data.default.model) }}"
+    reasoning_effort: "{{ steps.load-models.output.data.analyze.reasoning_effort | default(steps.load-models.output.data.default.reasoning_effort) }}"
 
   - id: analyze-gate
     type: gate
@@ -104,6 +108,7 @@ steps:
     command: speckit.implement
     integration: "{{ inputs.integration }}"
     model: "{{ steps.load-models.output.data.implement.model | default(steps.load-models.output.data.default.model) }}"
+    reasoning_effort: "{{ steps.load-models.output.data.implement.reasoning_effort | default(steps.load-models.output.data.default.reasoning_effort) }}"
 
   - id: converge-loop
     type: do-while
@@ -117,6 +122,7 @@ steps:
         command: speckit.converge
         integration: "{{ inputs.integration }}"
         model: "{{ steps.load-models.output.data.converge.model | default(steps.load-models.output.data.default.model) }}"
+        reasoning_effort: "{{ steps.load-models.output.data.converge.reasoning_effort | default(steps.load-models.output.data.default.reasoning_effort) }}"
       - id: converge-check
         type: shell
         run: python3 .specify/presets/spec-kit-extended-flow/scripts/check-converge.py check "{{ context.run_id }}"
@@ -128,6 +134,7 @@ steps:
             command: speckit.implement
             integration: "{{ inputs.integration }}"
             model: "{{ steps.load-models.output.data.converge-implement-run.model | default(steps.load-models.output.data.default.model) }}"
+            reasoning_effort: "{{ steps.load-models.output.data.converge-implement-run.reasoning_effort | default(steps.load-models.output.data.default.reasoning_effort) }}"
 
   - id: stop-on-not-converged
     type: if
@@ -141,10 +148,12 @@ steps:
     command: speckit.extendedflow.documentation
     integration: "{{ inputs.integration }}"
     model: "{{ steps.load-models.output.data.documentation.model | default(steps.load-models.output.data.default.model) }}"
+    reasoning_effort: "{{ steps.load-models.output.data.documentation.reasoning_effort | default(steps.load-models.output.data.default.reasoning_effort) }}"
 
   - id: finish
     command: speckit.extendedflow.finish
     integration: "{{ inputs.integration }}"
     model: "{{ steps.load-models.output.data.finish.model | default(steps.load-models.output.data.default.model) }}"
+    reasoning_effort: "{{ steps.load-models.output.data.finish.reasoning_effort | default(steps.load-models.output.data.default.reasoning_effort) }}"
     input:
       args: "{{ context.run_id }}"

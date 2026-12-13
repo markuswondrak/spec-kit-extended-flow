@@ -2,11 +2,12 @@
 """Expose workflow model overrides for a workflow run.
 
 The optional ``model_config`` input points at a JSON document mapping step ids,
-and the reserved ``default`` key, to ``{"model": "..."}`` objects. The document
+and the reserved ``default`` key, to ``{"model": "...", "reasoning_effort": "..."}``
+objects (both fields optional). The document
 is read here rather than through a shell ``run:`` line so the path is never
 interpreted as shell syntax (issue #11). Whatever the document contains is
 passed through as ``output.data``; command steps use their own entry first,
-then ``default``, then the agent default. No fixed step list is needed.
+then ``default``, then the agent default, per field. No fixed step list is needed.
 """
 
 import json
@@ -20,6 +21,7 @@ RUN_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
 
 PRESET_DEFAULT_PATH = Path(__file__).resolve().parent.parent / "model.config.json"
 PROJECT_OVERRIDE_PATH = Path("model.config.json")
+STRING_FIELDS = ("model", "reasoning_effort")
 
 
 def error(message: str) -> int:
@@ -92,9 +94,10 @@ def load_config(path: Path) -> dict:
     for step_id, entry in document.items():
         if not isinstance(entry, dict):
             raise InputError(f"Model config entry {step_id!r} must be an object: {path}")
-        model = entry.get("model", "")
-        if model is not None and not isinstance(model, str):
-            raise InputError(f"Model config entry {step_id!r}.model must be a string: {path}")
+        for field in STRING_FIELDS:
+            value = entry.get(field)
+            if value is not None and not isinstance(value, str):
+                raise InputError(f"Model config entry {step_id!r}.{field} must be a string: {path}")
     return document
 
 

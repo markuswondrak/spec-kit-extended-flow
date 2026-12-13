@@ -730,6 +730,37 @@ class LoadModelsTests(RuntimeScriptTestCase):
         self.assertEqual(result.stdout, b"")
         self.assertIn(b"ERROR: Model config entry 'default'.model must be a string:", result.stderr)
 
+    def test_reasoning_effort_is_passed_through_verbatim(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            document = {
+                "default": {"reasoning_effort": "low"},
+                "plan": {"model": "glm", "reasoning_effort": "high"},
+                "tasks": {"reasoning_effort": None},
+            }
+            (root / "model.config.json").write_text(json.dumps(document), encoding="utf-8")
+            self.write_run_inputs(root)
+            result = self.run_script("load-models.py", "run-1", cwd=root)
+
+        self.assertEqual(self.config(result), document)
+
+    def test_non_string_reasoning_effort_is_a_stderr_error(self):
+        for step_id in ("plan", "default"):
+            with self.subTest(step_id=step_id), tempfile.TemporaryDirectory() as temporary_directory:
+                root = Path(temporary_directory)
+                (root / "model.config.json").write_text(
+                    json.dumps({step_id: {"reasoning_effort": 3}}), encoding="utf-8"
+                )
+                self.write_run_inputs(root)
+                result = self.run_script("load-models.py", "run-1", cwd=root)
+
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, b"")
+                self.assertIn(
+                    f"ERROR: Model config entry {step_id!r}.reasoning_effort must be a string:".encode(),
+                    result.stderr,
+                )
+
     def test_unknown_step_ids_are_passed_through(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)

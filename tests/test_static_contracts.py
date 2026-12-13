@@ -85,6 +85,31 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
             with self.subTest(workflow=workflow):
                 self.assertFalse(expecting_model, f"{workflow} has a command step without a model")
 
+    def test_every_command_step_binds_reasoning_effort_like_model(self):
+        """Each command step binds reasoning_effort: step entry > default > unset."""
+        for workflow in ("feature-flow.yml", "bugfix-workflow.yml", "quick-flow.yml"):
+            content = (ROOT / "workflows" / workflow).read_text(encoding="utf-8")
+            commands = 0
+            bindings = 0
+            current_id = ""
+            for line_number, line in enumerate(content.splitlines(), start=1):
+                stripped = line.strip()
+                id_match = re.match(r"-?\s*id:\s*(\S+)", stripped)
+                if id_match:
+                    current_id = id_match.group(1)
+                elif stripped.startswith("command:"):
+                    commands += 1
+                elif stripped.startswith("reasoning_effort:"):
+                    bindings += 1
+                    step_value = f"steps.load-models.output.data.{current_id}.reasoning_effort"
+                    default_value = "steps.load-models.output.data.default.reasoning_effort"
+                    expected = f"{{{{ {step_value} | default({default_value}) }}}}"
+                    with self.subTest(workflow=workflow, line=line_number):
+                        self.assertEqual(stripped[len("reasoning_effort:"):].strip(), f'"{expected}"')
+            with self.subTest(workflow=workflow):
+                self.assertGreater(commands, 0)
+                self.assertEqual(bindings, commands)
+
     def test_quick_flow_plans_and_gates_before_implementing(self):
         content = (ROOT / "workflows" / "quick-flow.yml").read_text(encoding="utf-8")
         self.assertIn("command: speckit.extendedflow.quick-plan", content)
@@ -112,7 +137,7 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
     def test_router_workflow_contracts(self):
         content = (ROOT / "workflows" / "workflow.yml").read_text(encoding="utf-8")
         self.assertIn('id: "spec-kit-extended-flow"', content)
-        self.assertIn('speckit_version: ">=1.1.3"', content)
+        self.assertIn('speckit_version: ">=1.3.3"', content)
         self.assertIn("id: validate-route", content)
         self.assertIn("type: decision", content)
         auto_route = content.index("id: auto-route")

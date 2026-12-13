@@ -8,7 +8,7 @@ workflow:
   description: "Entry router for Spec-Kit Extended Flow. Validates optional routing overrides, classifies the request with the decision step when flow is omitted, pauses at a confidence gate on low or missing confidence, and dispatches to spec-kit-feature-flow, spec-kit-bugfix-flow, or spec-kit-quick-flow."
 
 requires:
-  speckit_version: ">=1.1.3"
+  speckit_version: ">=1.3.3"
 
 inputs:
   spec:

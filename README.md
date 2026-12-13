@@ -268,7 +268,7 @@ In addition to `spec`, `file`, `issue`, `integration`, and `model_config`, the e
 | `flow` | String | `""` | Optional override: `feature`, `bugfix`, or `quick`. Empty auto-routes via the `decision` step. |
 | `confidence_threshold` | String | `"0.8"` | Float in `[0.0, 1.0]`. Missing or `<=` confidence pauses at `route-gate`. |
 
-Optional routing context is read safely from `docs/architecture/overview.md` and `AGENTS.md` when present (missing files are ignored). Auto-routing requires Spec-Kit `>=1.1.3` and the decision step (`specify workflow step add decision --from <release-zip>`).
+Optional routing context is read safely from `docs/architecture/overview.md` and `AGENTS.md` when present (missing files are ignored). Auto-routing requires Spec-Kit `>=1.3.3` and the decision step (`specify workflow step add decision --from <release-zip>`).
 
 ### Prerequisites
 

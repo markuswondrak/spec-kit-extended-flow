@@ -73,9 +73,9 @@ specify workflow run spec-kit-extended-flow --input integration=claude
 
 #### Per-step models
 
-Each command step binds its `model` from a `load-models` shell step, which reads a JSON config file and exposes it as `load-models.output.data.<step-id>.model`. The config is passed through as-is — a step id that is absent resolves to no model, so the command step uses the agent default. No fixed step list is maintained; keys are simply the step ids in the flow.
+Each command step binds its `model` and `reasoning_effort` from a `load-models` shell step, which reads a JSON config file and exposes it as `load-models.output.data.<step-id>.<field>`. The config is passed through as-is — a step id that is absent resolves to no model, so the command step uses the agent default. No fixed step list is maintained; keys are simply the step ids in the flow.
 
-The config is a flat object keyed by workflow step id, each value an object with a `model`:
+The config is a flat object keyed by workflow step id, each value an object with an optional `model` and an optional `reasoning_effort`:
 
 ```json
 {
@@ -98,6 +98,26 @@ A top-level `default` entry applies one model to every command step that has no 
 
 Precedence per command step: its own entry, then `default`, then the agent default. A `default` entry with an empty `model` counts as unset.
 
+`reasoning_effort` sets the model's reasoning effort for one step and follows the same precedence:
+
+```json
+{
+  "default": { "reasoning_effort": "low" },
+  "plan":    { "model": "anthropic/claude-opus-4", "reasoning_effort": "high" }
+}
+```
+
+The value is passed to Spec-Kit's per-step `reasoning_effort` setting unchanged. Spec-Kit checks it and the integration maps it to its CLI flag:
+
+| Integration | Mapping | Accepted values |
+|-------------|---------|-----------------|
+| `copilot` | `--reasoning-effort` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
+| `codex` | `-c model_reasoning_effort=...` | Codex values |
+| `claude` | `--effort` | `low`, `medium`, `high`, `xhigh`, `max` |
+| others (e.g. `opencode`) | not mapped | the step fails before the CLI runs |
+
+When `reasoning_effort` is unset everywhere, no flag is sent and behavior is unchanged. When it is set for an integration that does not map it, the step fails with a clear error. Remove the value or switch the step's integration. Mappings are owned by Spec-Kit; see its workflow reference for the current list.
+
 `load-models.py` resolves the file in this order:
 
 1. The `model_config` input, when set (per-run override).
@@ -110,7 +130,7 @@ Precedence per command step: its own entry, then `default`, then the agent defau
 specify workflow run spec-kit-extended-flow --input model_config=./my-models.json
 ```
 
-**To customize permanently**, create `model.config.json` at your project root with just the steps you want to change. Do not edit the copy under `.specify/presets/` — reinstall overwrites it. A config that is missing entirely, or that omits a step, falls back to the agent default; a config that exists but is invalid JSON, not an object, or holds a non-string `model` fails the `load-models` step with a clear error rather than silently misrouting.
+**To customize permanently**, create `model.config.json` at your project root with just the steps you want to change. Do not edit the copy under `.specify/presets/` — reinstall overwrites it. A config that is missing entirely, or that omits a step, falls back to the agent default; a config that exists but is invalid JSON, not an object, or holds a non-string `model` or `reasoning_effort` fails the `load-models` step with a clear error rather than silently misrouting.
 
 > **Security:** `load-models.py` reads the config path in Python; it is never spliced into a shell command. Values in the config are passed to the agent CLI as data.
 
