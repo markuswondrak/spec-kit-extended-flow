@@ -50,7 +50,7 @@ This split exists because Spec-Kit's architecture reserves commands for extensio
 | Extract verdict | `scripts/extract-verdict.py` | Extracts the Quick Flow PASS/FAIL from the review filename |
 | Resolve bug context | `scripts/resolve-bug-context.py` | Records the standard bug extension's active directory in `feature.json` |
 | Check bug verdict | `scripts/check-bug-verdict.py` | Requires a `verified` result in the standard bug test report |
-| Load models | `scripts/load-models.py` | Resolves the per-step model config into `load-models.output.data` |
+| Validate route | `scripts/validate-route.py` | Validates router `flow` / `confidence_threshold` inputs and safely loads optional `docs/architecture/overview.md` and `AGENTS.md` context |
 
 ### Downstream Runtime
 
@@ -72,9 +72,25 @@ specify workflow run spec-kit-extended-flow --input integration=claude
 
 #### Per-step models
 
-Each command step binds its `model` from a `load-models` shell step, which reads a JSON config file and exposes it as `load-models.output.data.<step-id>.model`. The config is passed through as-is — a step id that is absent resolves to no model, so the command step uses the agent default. No fixed step list is maintained; keys are simply the step ids in the flow.
+Each command step resolves its `model` and `reasoning_effort` through two Spec-Kit workflow functions shipped in `functions/extendedflow/`:
 
-The config is a flat object keyed by workflow step id, each value an object with a `model`:
+```yaml
+- id: plan
+  command: speckit.plan
+  model: "{{ 'plan' | xf_model(inputs) }}"
+  reasoning_effort: "{{ 'plan' | xf_effort(inputs) }}"
+```
+
+For each field the first non-empty value wins:
+
+1. The run input of the same name (`--input model=…`, `--input reasoning_effort=…`). It applies to every command step of the run.
+2. The step's own entry in the model config.
+3. The config's `default` entry.
+4. The integration's agent default (no value is passed).
+
+Install the package as described in the [Quickstart](../README.md#quickstart).
+
+The config is a flat object keyed by command step id, each value an object with an optional `model` and an optional `reasoning_effort`:
 
 ```json
 {
@@ -84,7 +100,7 @@ The config is a flat object keyed by workflow step id, each value an object with
 }
 ```
 
-The keys are the step ids used in the flow (see the workflow YAML for the exact ids, e.g. `specify`, `plan`, `implement`, `finish`). Any step you omit — and any extra key you add — is harmless: only ids a step actually reads have an effect, and everything else uses the agent default.
+Only `command` steps run an agent, so only they read the config (see the workflow YAML for the exact ids, e.g. `specify`, `plan`, `implement`, `finish`). Keys for gate, shell, or other step types have no effect, and an omitted command step uses the agent default.
 
 A top-level `default` entry applies one model to every command step that has no entry of its own. A step entry overrides it:
 
@@ -95,23 +111,46 @@ A top-level `default` entry applies one model to every command step that has no 
 }
 ```
 
-Precedence per command step: its own entry, then `default`, then the agent default. A `default` entry with an empty `model` counts as unset.
+Within the config, a step's own entry beats `default`. An empty value counts as unset and falls through to the next source.
 
-`load-models.py` resolves the file in this order:
+`reasoning_effort` sets the model's reasoning effort for one step and follows the same precedence:
+
+```json
+{
+  "default": { "reasoning_effort": "low" },
+  "plan":    { "model": "anthropic/claude-opus-4", "reasoning_effort": "high" }
+}
+```
+
+The value is passed to Spec-Kit's per-step `reasoning_effort` setting unchanged. Spec-Kit checks it and the integration maps it to its CLI flag:
+
+| Integration | Mapping | Accepted values |
+|-------------|---------|-----------------|
+| `copilot` | `--reasoning-effort` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
+| `codex` | `-c model_reasoning_effort=...` | Codex values |
+| `claude` | `--effort` | `low`, `medium`, `high`, `xhigh`, `max` |
+| others (e.g. `opencode`) | not mapped | the step fails before the CLI runs |
+
+When `reasoning_effort` is unset everywhere, no flag is sent and behavior is unchanged. When it is set for an integration that does not map it, the step fails with a clear error. Remove the value or switch the step's integration. Mappings are owned by Spec-Kit; see its workflow reference for the current list.
+
+The config file is chosen in this order:
 
 1. The `model_config` input, when set (per-run override).
 2. `./model.config.json` at the project root (permanent override that survives reinstall/update).
 3. `model.config.json` shipped inside the installed preset (empty by default).
 
-**To override per-run**, point `model_config` at your file:
+`model_config` is resolved relative to the project root.
+
+**To override per-run**, point `model_config` at your file, or set one model or effort for every command step:
 
 ```bash
 specify workflow run spec-kit-extended-flow --input model_config=./my-models.json
+specify workflow run spec-kit-extended-flow --input model=anthropic/claude-opus-4 --input reasoning_effort=high
 ```
 
-**To customize permanently**, create `model.config.json` at your project root with just the steps you want to change. Do not edit the copy under `.specify/presets/` — reinstall overwrites it. A config that is missing entirely, or that omits a step, falls back to the agent default; a config that exists but is invalid JSON, not an object, or holds a non-string `model` fails the `load-models` step with a clear error rather than silently misrouting.
+**To customize permanently**, create `model.config.json` at your project root with just the steps you want to change. Do not edit the copy under `.specify/presets/` — reinstall overwrites it. A config that is missing entirely, or that omits a step, falls back to the agent default; a config that exists but is invalid JSON, not an object, or holds a non-string `model` or `reasoning_effort` fails the first command step with a clear `xf_model:` / `xf_effort:` error rather than silently misrouting.
 
-> **Security:** `load-models.py` reads the config path in Python; it is never spliced into a shell command. Values in the config are passed to the agent CLI as data.
+> **Security:** The workflow functions read the config path in Python; it is never spliced into a shell command. Values in the config and run inputs are passed to the agent CLI as data. Function packages run Python inside the Spec-Kit process; review `functions/extendedflow/__init__.py` before installing.
 
 > **Note:** Model overrides are passed through to the agent CLI (e.g. `opencode run -m <model>`). Support depends on the integration. The opencode integration forwards `-m` automatically; other integrations may ignore the model field.
 

@@ -5,11 +5,24 @@
   "workflows": {
     "spec-kit-extended-flow": {
       "id": "spec-kit-extended-flow",
-      "name": "Spec-Kit Extended Flow \u2014 Feature Flow",
-      "description": "SDD lifecycle with a Spec-Kit convergence loop and documentation reconciliation.",
+      "name": "Spec-Kit Extended Flow \u2014 Router",
+      "description": "Entry router that validates routing overrides, classifies requests when flow is omitted, gates on low confidence, and dispatches to the feature, bugfix, or quick workflow.",
       "author": "Markus Wondrak",
       "version": "0.21.0",
       "url": "https://raw.githubusercontent.com/markuswondrak/spec-kit-extended-flow/main/workflows/workflow.yml",
+      "tags": [
+        "workflow",
+        "router",
+        "sdd"
+      ]
+    },
+    "spec-kit-feature-flow": {
+      "id": "spec-kit-feature-flow",
+      "name": "Spec-Kit Extended Flow \u2014 Feature Flow",
+      "description": "Child workflow: SDD lifecycle with a Spec-Kit convergence loop and documentation reconciliation.",
+      "author": "Markus Wondrak",
+      "version": "0.21.0",
+      "url": "https://raw.githubusercontent.com/markuswondrak/spec-kit-extended-flow/main/workflows/feature-flow.yml",
       "tags": [
         "workflow",
         "sdd",

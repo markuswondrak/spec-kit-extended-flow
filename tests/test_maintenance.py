@@ -26,7 +26,7 @@ RUNTIME_SCRIPTS = {
     "init-quick.py",
     "preserve-quick-review.py",
     "resolve-pr-template.py",
-    "load-models.py",
+    "validate-route.py",
 }
 
 
@@ -103,8 +103,10 @@ class MaintenanceScriptTests(unittest.TestCase):
         self.assertEqual((first.returncode, first.stderr), (0, ""))
         self.assertEqual((second.returncode, second.stderr), (0, ""))
         self.assertEqual(first_digests, second_digests)
-        self.assertEqual(len(artifacts), 5)
-        self.assertIn("extension.yml", archive_contents[next(name for name in archive_contents if name.startswith("extendedflow-"))])
+        self.assertEqual(len(artifacts), 6)
+        function_archive = next(name for name in archive_contents if name.startswith("extendedflow-functions-"))
+        self.assertEqual(set(archive_contents[function_archive]), {"function.yml", "__init__.py"})
+        self.assertIn("extension.yml", archive_contents[next(name for name in archive_contents if name.startswith("extendedflow-") and "functions" not in name)])
         preset_archive = next(name for name in archive_contents if name.startswith("spec-kit-extended-flow-") and "bundle" not in name)
         self.assertTrue({f"scripts/{script}" for script in RUNTIME_SCRIPTS} <= set(archive_contents[preset_archive]))
         self.assertIn("model.config.json", archive_contents[preset_archive])
@@ -150,7 +152,7 @@ class MaintenanceScriptTests(unittest.TestCase):
             ).read_text(encoding="utf-8")
             workflows = {
                 name: (project / "workflows" / name).read_text(encoding="utf-8")
-                for name in ("workflow.yml", "bugfix-workflow.yml", "quick-flow.yml")
+                for name in ("workflow.yml", "feature-flow.yml", "bugfix-workflow.yml", "quick-flow.yml")
             }
             catalogs = {
                 name: json.loads((project / "catalog" / name).read_text(encoding="utf-8"))
@@ -174,7 +176,7 @@ class MaintenanceScriptTests(unittest.TestCase):
         self.assertIn('version: "1.2.3"', manifests["extension.yml"])
         self.assertIn('version: "1.2.3"', delegation_manifest)
         self.assertIn('version: "1.2.3"', analysis_manifest)
-        self.assertEqual(manifests["bundle.yml"].count('version: "1.2.3"'), 8)
+        self.assertEqual(manifests["bundle.yml"].count('version: "1.2.3"'), 9)
         self.assertIn('version: "1.0.0"', manifests["bundle.yml"])
         for name, contents in workflows.items():
             self.assertIn('version: "1.2.3"', contents)
@@ -183,7 +185,12 @@ class MaintenanceScriptTests(unittest.TestCase):
         self.assertEqual(catalogs["preset-catalog.json"]["presets"]["sub-agent-delegation"]["version"], "1.2.3")
         self.assertEqual(catalogs["preset-catalog.json"]["presets"]["analysis-report"]["version"], "1.2.3")
         self.assertEqual(catalogs["bundle-catalog.json"]["bundles"]["spec-kit-extended-flow"]["version"], "1.2.3")
-        for workflow_id in ("spec-kit-extended-flow", "spec-kit-bugfix-flow", "spec-kit-quick-flow"):
+        for workflow_id in (
+            "spec-kit-extended-flow",
+            "spec-kit-feature-flow",
+            "spec-kit-bugfix-flow",
+            "spec-kit-quick-flow",
+        ):
             self.assertEqual(catalogs["workflow-catalog.json"]["workflows"][workflow_id]["version"], "1.2.3")
         self.assertEqual(checked.returncode, 0)
         self.assertEqual(mismatched.returncode, 1)

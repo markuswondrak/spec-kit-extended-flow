@@ -2,7 +2,7 @@
 
 Releases are cut from CI. The `Release bundle` workflow
 (`.github/workflows/release-preset.yml`) is triggered manually and releases the
-entire bundle — preset, extension, the three workflows, and the catalogs — under a
+entire bundle — preset, extension, the four workflows, and the catalogs — under a
 single version.
 
 ## Cut a release
@@ -26,8 +26,9 @@ The workflow, in order:
 2. Bumps **every** component to that version:
    - `preset.yml`, `extension.yml`, `bundle.yml`,
    - `bundle.yml` component pins (`extensions`, `presets`, `workflows`),
-   - `workflows/workflow.yml`, `workflows/bugfix-workflow.yml`,
-     `workflows/quick-flow.yml`.
+   - `workflows/workflow.yml`, `workflows/feature-flow.yml`,
+     `workflows/bugfix-workflow.yml`, `workflows/quick-flow.yml`,
+   - `functions/extendedflow/function.yml`.
 3. Regenerates the catalog artifacts and pins via `scripts/build-catalog.py`.
 4. Commits the bump and creates the annotated `v<version>` tag on the default branch.
 5. Verifies consistency with `scripts/check-release.py` (tag version == every
@@ -36,7 +37,8 @@ The workflow, in order:
 7. Builds `dist/spec-kit-extended-flow.zip` and the catalog archives, then verifies
    them (presence and ZIP integrity) with `check-release.py --artifacts`.
 8. Publishes or updates the GitHub release, attaching all artifacts with
-   `--clobber`. Notes are generated from the git history via `--generate-notes`.
+   `--clobber`, plus `extendedflow-functions.zip`, an unversioned copy of the
+   workflow function archive that the install docs reference via `releases/latest`. Notes are generated from the git history via `--generate-notes`.
 
 ## Re-running a release
 

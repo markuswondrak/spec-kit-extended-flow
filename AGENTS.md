@@ -20,7 +20,8 @@ This is a **Spec-Kit preset, extension, and bundle**, not an application. It def
 
 | Path | Role |
 |------|------|
-| `workflows/workflow.yml` | Orchestration: inputs, steps, gates, loops for feature development |
+| `workflows/workflow.yml` | Entry Router (`spec-kit-extended-flow`): validates routing overrides, classifies via `decision` when `flow` is omitted, gates on low confidence, dispatches to child workflows |
+| `workflows/feature-flow.yml` | Orchestration: Feature Flow child workflow (`spec-kit-feature-flow`) with SDD lifecycle, convergence loop, and documentation reconciliation |
 | `workflows/bugfix-workflow.yml` | Orchestration: standard bug commands, assessment gate, and issue-to-PR finish |
 | `workflows/quick-flow.yml` | Orchestration: lightweight pipeline for trivial changes (quick plan + approval gate, no spec/tasks) |
 | `preset.yml` | Main preset manifest: templates, scripts, version, tags |
@@ -31,6 +32,7 @@ This is a **Spec-Kit preset, extension, and bundle**, not an application. It def
 | `scripts/` | Python 3 stdlib runtime and repository-maintenance scripts |
 | `commands/` | Agent system prompts (documentation, documentation-init, finish, quick-plan, quick-implement, quick-review, doc-check) |
 | `templates/` | Structured output templates (review-findings, documentation) |
+| `functions/extendedflow/` | Spec-Kit workflow function package: `xf_model` / `xf_effort` resolve per-step model and reasoning effort |
 | `tests/` | Python stdlib unittest suites for runtime scripts and workflow structure |
 
 ### Scripts
@@ -46,7 +48,7 @@ This is a **Spec-Kit preset, extension, and bundle**, not an application. It def
 | `scripts/init-quick.py` | Reads the run's `inputs.json`/`resolved-spec.txt` and creates or reuses a Quick Flow feature directory and `feature.json` pointer (`type: "quick"`) |
 | `scripts/preserve-quick-review.py` | Commits Quick Flow work before a failed review's resolution gate |
 | `scripts/resolve-pr-template.py` | Discovers a pull-request template in the downstream project using GitHub-standard search paths |
-| `scripts/load-models.py` | Resolves the per-step model config (`model.config.json`) into `load-models.output.data` for each flow |
+| `scripts/validate-route.py` | Validates router `flow` and `confidence_threshold` inputs and safely loads optional `docs/architecture/overview.md` and `AGENTS.md` context |
 | `scripts/package-preset.py` | Builds the preset ZIP package |
 | `scripts/build-catalog.py` | Builds deterministic project-owned HTTPS catalog archives under `catalog/artifacts/` and syncs catalog version pins |
 | `scripts/release-version.py` | Bumps every component (manifests, `bundle.yml` pins, `workflows/*.yml`) to one version, regenerates the catalog, commits, and tags |
@@ -141,7 +143,7 @@ Must preserve:
 
 ## Pointers to Depth
 
-- **Workflow steps & gates**: See `workflows/workflow.yml` (feature flow), `workflows/bugfix-workflow.yml` (bugfix flow), and `workflows/quick-flow.yml` (quick flow)
+- **Workflow steps & gates**: See `workflows/workflow.yml` (entry router), `workflows/feature-flow.yml` (feature flow), `workflows/bugfix-workflow.yml` (bugfix flow), and `workflows/quick-flow.yml` (quick flow)
 - **Agent behaviors**: See `commands/speckit.extendedflow.documentation.md`, `commands/speckit.extendedflow.finish.md`, `commands/speckit.extendedflow.quick-plan.md`, `commands/speckit.extendedflow.quick-implement.md`, `commands/speckit.extendedflow.quick-review.md`, `commands/speckit.extendedflow.doc-check.md`, plus the standard `speckit.bug.assess`, `speckit.bug.fix`, and `speckit.bug.test` commands from Spec-Kit's `bug` extension. The Feature Flow's QA loop uses the standard `speckit.analyze` and `speckit.implement`/`speckit.converge` commands.
 - **Output templates**: See `templates/review-findings.md`, `templates/documentation.md`
 - **Input resolution logic**: See `scripts/resolve-spec.py`

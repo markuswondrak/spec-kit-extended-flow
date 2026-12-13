@@ -18,7 +18,7 @@ RUNTIME_SCRIPTS = (
     "init-quick.py",
     "preserve-quick-review.py",
     "resolve-pr-template.py",
-    "load-models.py",
+    "validate-route.py",
 )
 
 
@@ -32,9 +32,10 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
 
     def test_workflows_invoke_python_runtime_scripts_and_preserve_resolve_stdout_contract(self):
         expected = {
-            "workflow.yml": ("resolve-spec.py", "create-branch.py", "verify-spec.py", "check-converge.py", "load-models.py"),
-            "bugfix-workflow.yml": ("resolve-spec.py", "create-branch.py", "resolve-bug-context.py", "check-bug-verdict.py", "load-models.py"),
-            "quick-flow.yml": ("resolve-spec.py", "create-branch.py", "init-quick.py", "extract-verdict.py", "load-models.py"),
+            "workflow.yml": ("resolve-spec.py", "validate-route.py"),
+            "feature-flow.yml": ("resolve-spec.py", "create-branch.py", "verify-spec.py", "check-converge.py"),
+            "bugfix-workflow.yml": ("resolve-spec.py", "create-branch.py", "resolve-bug-context.py", "check-bug-verdict.py"),
+            "quick-flow.yml": ("resolve-spec.py", "create-branch.py", "init-quick.py", "extract-verdict.py"),
         }
         for workflow, scripts in expected.items():
             with self.subTest(workflow=workflow):
@@ -44,44 +45,48 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
                 for script in scripts:
                     self.assertIn(f"python3 {PRESET_PATH}/{script}", content)
 
-    def test_every_command_step_prefers_its_model_entry_then_falls_back_to_default(self):
-        """The workflow binding expresses step entry > default > agent default.
-
-        The workflow engine applies the ``default`` filter. Omitting any
-        additional fallback deliberately leaves the integration's agent default
-        in effect when neither config entry supplies a model.
-        """
-        for workflow in ("workflow.yml", "bugfix-workflow.yml", "quick-flow.yml"):
+    def test_every_command_step_resolves_model_and_effort_through_the_filter(self):
+        """Each command step, and only command steps, binds both fields to xf_model/xf_effort with its own id."""
+        for workflow in ("feature-flow.yml", "bugfix-workflow.yml", "quick-flow.yml"):
             content = (ROOT / "workflows" / workflow).read_text(encoding="utf-8")
             with self.subTest(workflow=workflow):
-                self.assertIn("id: load-models", content)
-                self.assertIn("load-models.py", content)
-                self.assertIn("output_format: json", content)
+                self.assertNotIn("load-models", content)
+                for name in ("model_config", "model", "reasoning_effort"):
+                    self.assertIn(f"\n  {name}:\n    type: string\n", content)
 
             current_id = ""
-            expecting_model = False
+            in_command = False
+            commands = 0
+            bindings = {"model": 0, "reasoning_effort": 0}
             for line_number, line in enumerate(content.splitlines(), start=1):
                 stripped = line.strip()
                 id_match = re.match(r"-?\s*id:\s*(\S+)", stripped)
                 if id_match:
                     current_id = id_match.group(1)
-                    continue
-                if stripped.startswith("command:"):
-                    expecting_model = True
-                    continue
-                if stripped.startswith("model:"):
-                    with self.subTest(workflow=workflow, line=line_number):
-                        self.assertTrue(
-                            expecting_model,
-                            f"{workflow}:{line_number} has a model without a command step",
-                        )
-                        step_model = f"steps.load-models.output.data.{current_id}.model"
-                        default_model = "steps.load-models.output.data.default.model"
-                        expected = f"{{{{ {step_model} | default({default_model}) }}}}"
-                        self.assertEqual(stripped[len("model:"):].strip(), f'"{expected}"')
-                    expecting_model = False
+                    in_command = False
+                elif stripped.startswith("command:"):
+                    commands += 1
+                    in_command = True
+                for field, function in (("model", "xf_model"), ("reasoning_effort", "xf_effort")):
+                    if stripped.startswith(f"{field}: "):
+                        bindings[field] += 1
+                        with self.subTest(workflow=workflow, line=line_number):
+                            self.assertTrue(in_command, f"{field} set on non-command step {current_id}")
+                            self.assertEqual(
+                                stripped[len(field) + 1:].strip(),
+                                f'"{{{{ \'{current_id}\' | {function}(inputs) }}}}"',
+                            )
             with self.subTest(workflow=workflow):
-                self.assertFalse(expecting_model, f"{workflow} has a command step without a model")
+                self.assertGreater(commands, 0)
+                self.assertEqual(bindings, {"model": commands, "reasoning_effort": commands})
+
+    def test_router_passes_model_settings_to_every_child_flow(self):
+        content = (ROOT / "workflows" / "workflow.yml").read_text(encoding="utf-8")
+        self.assertNotIn("load-models", content)
+        for name in ("model_config", "model", "reasoning_effort"):
+            with self.subTest(input=name):
+                self.assertIn(f"\n  {name}:\n    type: string\n", content)
+                self.assertEqual(content.count(f'          {name}: "{{{{ inputs.{name} }}}}"'), 3)
 
     def test_quick_flow_plans_and_gates_before_implementing(self):
         content = (ROOT / "workflows" / "quick-flow.yml").read_text(encoding="utf-8")
@@ -94,7 +99,9 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
         self.assertIn("on_reject: abort", content)
 
     def test_feature_flow_gates_between_analyze_and_implement(self):
-        content = (ROOT / "workflows" / "workflow.yml").read_text(encoding="utf-8")
+        content = (ROOT / "workflows" / "feature-flow.yml").read_text(encoding="utf-8")
+        self.assertIn('id: "spec-kit-feature-flow"', content)
+        self.assertIn('args: "{{ steps.resolve-spec.output.stdout }}"', content)
         analyze = content.index("command: speckit.analyze")
         gate = content.index("id: analyze-gate")
         implement = content.index("command: speckit.implement")
@@ -104,6 +111,27 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
         self.assertIn("type: gate", gate_block)
         self.assertIn("options: [approve, reject]", gate_block)
         self.assertIn("on_reject: abort", gate_block)
+
+    def test_router_workflow_contracts(self):
+        content = (ROOT / "workflows" / "workflow.yml").read_text(encoding="utf-8")
+        self.assertIn('id: "spec-kit-extended-flow"', content)
+        self.assertIn('speckit_version: ">=1.4.0"', content)
+        self.assertIn("id: validate-route", content)
+        self.assertIn("type: decision", content)
+        auto_route = content.index("id: auto-route")
+        auto_route_block = content[auto_route : content.index("id: dispatch-feature")]
+        self.assertIn("steps.validate-route.output.data.flow == ''", auto_route_block)
+        self.assertIn("type: decision", auto_route_block)
+        self.assertIn("id: route-gate", content)
+        self.assertIn("options: [feature, bugfix, quick, abort]", content)
+        self.assertIn("on_reject: abort", content)
+        self.assertIn(
+            "steps.validate-route.output.data.flow | default(steps.route-gate.output.choice | default(steps.classify-flow.output.flow.choice))",
+            content,
+        )
+        for child in ("spec-kit-feature-flow", "spec-kit-bugfix-flow", "spec-kit-quick-flow"):
+            with self.subTest(child=child):
+                self.assertEqual(content.count(f"workflow: {child}"), 1)
 
     def test_quick_flow_uses_the_approved_plan_and_routes_review_failures_to_a_gate(self):
         workflow = (ROOT / "workflows" / "quick-flow.yml").read_text(encoding="utf-8")
@@ -137,7 +165,7 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
         `/bin/sh -c` execute them as shell syntax (issue #11). Scripts read that
         data from the run directory instead.
         """
-        for workflow in ("workflow.yml", "bugfix-workflow.yml", "quick-flow.yml"):
+        for workflow in ("workflow.yml", "feature-flow.yml", "bugfix-workflow.yml", "quick-flow.yml"):
             content = (ROOT / "workflows" / workflow).read_text(encoding="utf-8")
             for line_number, line in enumerate(content.splitlines(), start=1):
                 stripped = line.strip()
@@ -177,12 +205,25 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
             path.read_text(encoding="utf-8")
             for path in (
                 ROOT / "workflows/workflow.yml",
+                ROOT / "workflows/feature-flow.yml",
                 ROOT / "workflows/bugfix-workflow.yml",
                 ROOT / "workflows/quick-flow.yml",
                 ROOT / "commands/speckit.extendedflow.finish.md",
             )
         )
         self.assertNotIn("bash .specify/presets/spec-kit-extended-flow/scripts/", call_sites)
+
+    def test_workflow_steps_use_singular_input_key(self):
+        router = (ROOT / "workflows/workflow.yml").read_text(encoding="utf-8")
+        lines = router.splitlines()
+        workflow_step_count = 0
+        for index, line in enumerate(lines):
+            if line.strip() == "type: workflow":
+                workflow_step_count += 1
+                block = "\n".join(lines[index : index + 4])
+                self.assertIn("input:", block)
+                self.assertNotIn("inputs:", block)
+        self.assertEqual(workflow_step_count, 3)
 
 
 class SubAgentDelegationStaticContracts(unittest.TestCase):

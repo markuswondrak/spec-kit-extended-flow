@@ -10,7 +10,7 @@ extension:
   license: "MIT"
 
 requires:
-  speckit_version: ">=0.11.2"
+  speckit_version: ">=1.4.0"
 
 provides:
   commands:

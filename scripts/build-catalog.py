@@ -22,11 +22,12 @@ RUNTIME_SCRIPTS = (
     "init-quick.py",
     "preserve-quick-review.py",
     "resolve-pr-template.py",
-    "load-models.py",
+    "validate-route.py",
 )
 
 ZIP_TIMESTAMP = (1980, 1, 1, 0, 0, 0)
 VERSION_PATTERN = re.compile(r'^  version:.*"([^"]+)"')
+FUNCTION_VERSION_PATTERN = re.compile(r'^version:.*"([^"]+)"')
 
 
 def error(message: str) -> None:
@@ -39,8 +40,9 @@ def info(message: str) -> None:
 
 
 def manifest_version(path: Path) -> str:
+    pattern = FUNCTION_VERSION_PATTERN if path.name == "function.yml" else VERSION_PATTERN
     for line in path.read_text(encoding="utf-8").splitlines():
-        match = VERSION_PATTERN.match(line)
+        match = pattern.match(line)
         if match:
             return "".join(match.group(1).split())
     return ""
@@ -120,6 +122,7 @@ def update_workflow_catalog(root: Path) -> None:
 
     workflow_files = {
         "spec-kit-extended-flow": "workflow.yml",
+        "spec-kit-feature-flow": "feature-flow.yml",
         "spec-kit-bugfix-flow": "bugfix-workflow.yml",
         "spec-kit-quick-flow": "quick-flow.yml",
     }
@@ -144,6 +147,8 @@ def main() -> int:
     delegation_version = manifest_version(delegation_manifest)
     analysis_manifest = root / "presets" / "analysis-report" / "preset.yml"
     analysis_version = manifest_version(analysis_manifest)
+    function_manifest = root / "functions" / "extendedflow" / "function.yml"
+    function_version = manifest_version(function_manifest)
     bundle_version = manifest_version(root / "bundle.yml")
     if not extension_version:
         error("Could not read version from extension.yml")
@@ -153,6 +158,8 @@ def main() -> int:
         error("Could not read version from presets/sub-agent-delegation/preset.yml")
     if not analysis_version:
         error("Could not read version from presets/analysis-report/preset.yml")
+    if not function_version:
+        error("Could not read version from functions/extendedflow/function.yml")
     if not bundle_version:
         error("Could not read version from bundle.yml")
 
@@ -160,6 +167,7 @@ def main() -> int:
     preset_artifact = f"spec-kit-extended-flow-{preset_version}.zip"
     delegation_artifact = f"sub-agent-delegation-{delegation_version}.zip"
     analysis_artifact = f"analysis-report-{analysis_version}.zip"
+    function_artifact = f"extendedflow-functions-{function_version}.zip"
     bundle_artifact = f"spec-kit-extended-flow-bundle-{bundle_version}.zip"
 
     extension_entries = {"extension.yml": root / "extension.yml"}
@@ -194,6 +202,11 @@ def main() -> int:
     for command in analysis_commands:
         analysis_entries[f"commands/{command.name}"] = command
 
+    function_entries = {
+        "function.yml": function_manifest,
+        "__init__.py": function_manifest.parent / "__init__.py",
+    }
+
     bundle_entries = {
         "bundle.yml": root / "bundle.yml",
         "README.md": root / "README.md",
@@ -207,6 +220,7 @@ def main() -> int:
             ("preset", preset_artifact, preset_entries),
             ("sub-agent-delegation", delegation_artifact, delegation_entries),
             ("analysis-report", analysis_artifact, analysis_entries),
+            ("workflow functions", function_artifact, function_entries),
             ("bundle", bundle_artifact, bundle_entries),
         )
         for component, artifact, entries in artifacts:

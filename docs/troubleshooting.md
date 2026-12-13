@@ -38,7 +38,15 @@ specify extension enable git
 
 **Quick Flow review rejects an approved deferral:** Make sure the deferral is listed in the plan's `Deferred` or `Out of Scope` section. The reviewer uses the plan approved at the gate as its baseline, so those items do not count as missing implementation.
 
-**Workflow not found by ID:** Install it: `specify workflow add .specify/presets/spec-kit-extended-flow/workflows/workflow.yml`
+**Router fails in `validate-route`:** Check `--input flow` (must be empty, `feature`, `bugfix`, or `quick`) and `--input confidence_threshold` (must be a number between `0.0` and `1.0`). Invalid values abort before any decision call.
+
+**Command step fails with an unknown `xf_model` or `xf_effort` filter:** The workflow functions are not installed; see the [Quickstart](../README.md#quickstart). Spec-Kit does not check filter names when a workflow is added, so this only shows when the first command step runs.
+
+**Command step fails with `xf_model: Model config ...`:** `model.config.json` (or the file passed as `model_config`) is invalid: not JSON, not an object, an entry that is not an object, or a non-string `model` / `reasoning_effort`. Fix the file and re-run.
+
+**Router decision step missing or incompatible:** The router requires the decision step installed via `specify workflow step add decision --from <release-zip>`.
+
+**Workflow not found by ID:** Install it: `specify workflow add .specify/presets/spec-kit-extended-flow/workflows/workflow.yml` (and `feature-flow.yml` for the Feature Flow child workflow).
 
 **GitHub issue not resolving:** Ensure `gh` CLI is installed and authenticated (`gh auth status`). The `issue` parameter only supports issues from the current repository (bare number, e.g., `42`). Cross-repo references and full URLs are not supported.
 

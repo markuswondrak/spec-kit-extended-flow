@@ -13,7 +13,7 @@
       "license": "MIT",
       "download_url": "https://github.com/markuswondrak/spec-kit-extended-flow/releases/download/v0.21.0/spec-kit-extended-flow-0.21.0.zip",
       "requires": {
-        "speckit_version": ">=0.11.2",
+        "speckit_version": ">=1.4.0",
         "extensions": [
           "extendedflow",
           "bug"

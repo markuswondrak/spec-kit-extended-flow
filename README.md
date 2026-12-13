@@ -46,11 +46,12 @@ Extended Flow closes the loop. **Intent in, working software out — reviewed ag
 
 ### A family of flows
 
-Extended Flow ships a **family of composable flows** that share issue-to-PR automation and clear safety boundaries. The Feature Flow uses Spec-Kit's standard implement/converge loop; the Quick Flow adds a self-fixing review; the Bugfix Flow delegates bug handling to Spec-Kit's standard bug extension. The family has three members:
+Extended Flow ships a **family of composable flows** behind a single **entry router** (`spec-kit-extended-flow`). All child flows share issue-to-PR automation and clear safety boundaries. The family has four workflows:
 
-- **Feature Flow** — the SDD lifecycle for new features (`specify → plan → tasks → analyze → implement → converge → documentation → finish`).
-- **Bugfix Flow** — the standard Spec-Kit bug lifecycle (`assess → fix → test → finish`), skipping spec/plan/tasks generation.
-- **Quick Flow** — a lightweight pipeline for trivial, well-defined changes (`plan → plan-gate → implement → review-fix → resolution → doc-check → finish`). A minimal plan is approved at a human gate and becomes the review baseline; no spec or task-list, and the self-fixing review runs in a single pass.
+- **Router** (`spec-kit-extended-flow`) — validates optional routing overrides, classifies the request when `flow` is omitted using the `decision` step, pauses at a confidence gate if needed, and dispatches to a child flow.
+- **Feature Flow** (`spec-kit-feature-flow`) — the SDD lifecycle for new features (`specify → plan → tasks → analyze → implement → converge → documentation → finish`).
+- **Bugfix Flow** (`spec-kit-bugfix-flow`) — the standard Spec-Kit bug lifecycle (`assess → fix → test → finish`), skipping spec/plan/tasks generation.
+- **Quick Flow** (`spec-kit-quick-flow`) — a lightweight pipeline for trivial, well-defined changes (`plan → plan-gate → implement → review-fix → resolution → doc-check → finish`). A minimal plan is approved at a human gate and becomes the review baseline; no spec or task-list, and the self-fixing review runs in a single pass.
 
 See [Flows](docs/flows.md) for the full diagrams and step-by-step breakdown. The family is designed to grow — future flows slot in as peers.
 
@@ -59,7 +60,7 @@ See [Flows](docs/flows.md) for the full diagrams and step-by-step breakdown. The
 ## Quickstart
 
 ```bash
-# 1. Install the complete bundle (3 presets + extension + 3 workflows)
+# 1. Install the complete bundle (3 presets + extension + 4 workflows)
 #
 # Option A — For users (remote, from this repo's HTTPS catalog)
 #   Register the project-owned catalog once, then install the bundle in one step.
@@ -79,16 +80,26 @@ specify preset add --dev .
 # `--from` expects a ZIP package URL; do not pass a bare repository URL.
 specify bundle install .
 
-# 2. Run the Feature Flow
+# 2. Install the workflow functions every flow needs. Bundles cannot ship
+#    them yet (github/spec-kit#5831). From a local checkout, use
+#    `--dev functions/extendedflow` instead of `--from`.
+specify workflow function add extendedflow --from https://github.com/markuswondrak/spec-kit-extended-flow/releases/latest/download/extendedflow-functions.zip
+
+# 3. Run the Router (requires decision step for auto-routing; see Prerequisites)
 specify workflow run spec-kit-extended-flow \
+  --input spec="Build a REST API for managing todos with CRUD operations"
+
+# Or force a specific child workflow directly (skips the decision step)
+specify workflow run spec-kit-extended-flow \
+  --input flow=feature \
   --input spec="Build a REST API for managing todos with CRUD operations"
 ```
 
-**What happens:** The workflow generates a specification, plan, and tasks (with human approval gates), runs a cross-artifact consistency analysis and pauses for review, implements the tasks through Spec-Kit's standard implement/converge loop, reconciles documentation, and ships a PR.
+**What happens:** When `flow` is omitted, the router classifies the request using Spec-Kit's `decision` step (with optional `docs/architecture/overview.md` and `AGENTS.md` context), pauses at `route-gate` when confidence is missing or `<= confidence_threshold` (default `0.8`), and dispatches to `spec-kit-feature-flow`, `spec-kit-bugfix-flow`, or `spec-kit-quick-flow`. Passing `flow=feature|bugfix|quick` skips classification completely.
 
 ### Bugfix Quickstart
 
-The bundle installs all three workflows. Run the Bugfix Flow directly:
+The bundle installs all four workflows (router + three child flows). Run the Bugfix Flow directly:
 
 ```bash
 specify workflow run spec-kit-bugfix-flow \
@@ -99,7 +110,7 @@ specify workflow run spec-kit-bugfix-flow \
 
 ### Quick Flow Quickstart
 
-The bundle installs all three workflows. Run the Quick Flow directly:
+The bundle installs all four workflows (router + three child flows). Run the Quick Flow directly:
 
 ```bash
 # Run with a plain-text instruction
@@ -119,10 +130,12 @@ specify workflow run spec-kit-quick-flow \
 ```bash
 # Feature Flow from a spec file
 specify workflow run spec-kit-extended-flow \
+  --input flow=feature \
   --input file="./specs/todo-api.md"
 
 # Feature Flow from a GitHub issue
 specify workflow run spec-kit-extended-flow \
+  --input flow=feature \
   --input issue="42"
 
 # Bugfix from plain text
@@ -145,7 +158,7 @@ Quick Flow creates the same branch naming and uses `chore:` as the commit prefix
 <details>
 <summary><strong>Manual installation (granular control)</strong></summary>
 
-If you prefer to install preset, extension, and workflows separately:
+If you prefer to install preset, extension, and workflows separately (replaces Quickstart step 1; the remaining steps still apply):
 
 ```bash
 # 1. Install Spec-Kit's standard bug extension
@@ -169,6 +182,7 @@ specify extension add extendedflow --from https://github.com/markuswondrak/spec-
 
 # 4. Install workflows
 specify workflow add .specify/presets/spec-kit-extended-flow/workflows/workflow.yml
+specify workflow add .specify/presets/spec-kit-extended-flow/workflows/feature-flow.yml
 specify workflow add .specify/presets/spec-kit-extended-flow/workflows/bugfix-workflow.yml
 specify workflow add .specify/presets/spec-kit-extended-flow/workflows/quick-flow.yml
 
@@ -180,7 +194,7 @@ specify bundle install spec-kit-extended-flow --version 2.1.0
 <details>
 <summary><strong>Local development</strong></summary>
 
-For development on a checkout of this repository, use the two-step process:
+For development on a checkout of this repository, replace Quickstart step 1 with this two-step process:
 
 ```bash
 # 1. Install the extension locally (dev mode)
@@ -201,7 +215,7 @@ Extended Flow is a family of composable flows. Each flow is a self-contained pip
 
 ### Feature Flow
 
-The SDD lifecycle for new features. Generates spec, plan, and tasks, runs a cross-artifact consistency analysis, implements them, iterates through Spec-Kit's standard implement/converge loop, reconciles documentation, and ships a PR. See [docs/flows.md](docs/flows.md#feature-flow) for the full diagram and step table.
+The SDD lifecycle for new features. Generates spec, plan, and tasks, runs a cross-artifact consistency analysis, implements them, iterates through Spec-Kit's standard implement/converge loop, reconciles documentation, and ships a PR. See [docs/flows.md](docs/flows.md#feature-flow-spec-kit-feature-flow) for the full diagram and step table.
 
 ### Bugfix Flow
 
@@ -250,6 +264,17 @@ For architecture, component map, design principles, and customization options, s
 
 ## Operations
 
+### Router Inputs
+
+In addition to `spec`, `file`, `issue`, `integration`, `model_config`, `model`, and `reasoning_effort` (see [Per-step models](docs/reference.md#per-step-models)), the entry router (`spec-kit-extended-flow`) accepts:
+
+| Parameter | Type | Default | How it works |
+|-----------|------|---------|--------------|
+| `flow` | String | `""` | Optional override: `feature`, `bugfix`, or `quick`. Empty auto-routes via the `decision` step. |
+| `confidence_threshold` | String | `"0.8"` | Float in `[0.0, 1.0]`. Missing or `<=` confidence pauses at `route-gate`. |
+
+Optional routing context is read safely from `docs/architecture/overview.md` and `AGENTS.md` when present (missing files are ignored). Auto-routing requires the decision step (`specify workflow step add decision --from <release-zip>`).
+
 ### Prerequisites
 
 Run these **before** the first workflow — they set up your project's foundation:
@@ -270,7 +295,7 @@ specify init
 
 The workflows assume your project is already initialized and has a constitution in place. The plan step infers tech stack/architecture from your existing project — no planning constraints input needed at runtime.
 
-The installed flows require `python3` on `PATH`, not Bash or Unix utilities such as `jq`, `zip`, `sed`, or `find`. Issue-based runs also require authenticated `gh`, and issue branch creation requires `git`. Windows runtime execution has not been verified, so Windows support is not claimed.
+The installed flows require Spec-Kit `>=1.4.0` and `python3` on `PATH`, not Bash or Unix utilities such as `jq`, `zip`, `sed`, or `find`. Issue-based runs also require authenticated `gh`, and issue branch creation requires `git`. Windows runtime execution has not been verified, so Windows support is not claimed.
 
 `speckit.extendedflow.project-init` analyzes your codebase, generates project-specific template overrides, and **automatically disables spec-kit's git extension** to prevent the incompatibility described in [docs/troubleshooting.md](docs/troubleshooting.md#git-extension-compatibility).
 
