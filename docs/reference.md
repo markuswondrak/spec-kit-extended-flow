@@ -88,11 +88,9 @@ For each field the first non-empty value wins:
 3. The config's `default` entry.
 4. The integration's agent default (no value is passed).
 
-No fixed step list is maintained; config keys are simply the step ids in the flow.
-
 Install the package as described in the [Quickstart](../README.md#quickstart).
 
-The config is a flat object keyed by workflow step id, each value an object with an optional `model` and an optional `reasoning_effort`:
+The config is a flat object keyed by command step id, each value an object with an optional `model` and an optional `reasoning_effort`:
 
 ```json
 {
@@ -102,7 +100,7 @@ The config is a flat object keyed by workflow step id, each value an object with
 }
 ```
 
-The keys are the step ids used in the flow (see the workflow YAML for the exact ids, e.g. `specify`, `plan`, `implement`, `finish`). Any step you omit — and any extra key you add — is harmless: only ids a step actually reads have an effect, and everything else uses the agent default.
+Only `command` steps run an agent, so only they read the config (see the workflow YAML for the exact ids, e.g. `specify`, `plan`, `implement`, `finish`). Keys for gate, shell, or other step types have no effect, and an omitted command step uses the agent default.
 
 A top-level `default` entry applies one model to every command step that has no entry of its own. A step entry overrides it:
 
@@ -143,7 +141,7 @@ The config file is chosen in this order:
 
 `model_config` is resolved relative to the project root.
 
-**To override per-run**, point `model_config` at your file, or set one model or effort for every step:
+**To override per-run**, point `model_config` at your file, or set one model or effort for every command step:
 
 ```bash
 specify workflow run spec-kit-extended-flow --input model_config=./my-models.json

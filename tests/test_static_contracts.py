@@ -46,7 +46,7 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
                     self.assertIn(f"python3 {PRESET_PATH}/{script}", content)
 
     def test_every_command_step_resolves_model_and_effort_through_the_filter(self):
-        """Each command step binds both fields to xf_model/xf_effort with its own id."""
+        """Each command step, and only command steps, binds both fields to xf_model/xf_effort with its own id."""
         for workflow in ("feature-flow.yml", "bugfix-workflow.yml", "quick-flow.yml"):
             content = (ROOT / "workflows" / workflow).read_text(encoding="utf-8")
             with self.subTest(workflow=workflow):
@@ -55,6 +55,7 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
                     self.assertIn(f"\n  {name}:\n    type: string\n", content)
 
             current_id = ""
+            in_command = False
             commands = 0
             bindings = {"model": 0, "reasoning_effort": 0}
             for line_number, line in enumerate(content.splitlines(), start=1):
@@ -62,12 +63,15 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
                 id_match = re.match(r"-?\s*id:\s*(\S+)", stripped)
                 if id_match:
                     current_id = id_match.group(1)
+                    in_command = False
                 elif stripped.startswith("command:"):
                     commands += 1
+                    in_command = True
                 for field, function in (("model", "xf_model"), ("reasoning_effort", "xf_effort")):
                     if stripped.startswith(f"{field}: "):
                         bindings[field] += 1
                         with self.subTest(workflow=workflow, line=line_number):
+                            self.assertTrue(in_command, f"{field} set on non-command step {current_id}")
                             self.assertEqual(
                                 stripped[len(field) + 1:].strip(),
                                 f'"{{{{ \'{current_id}\' | {function}(inputs) }}}}"',
