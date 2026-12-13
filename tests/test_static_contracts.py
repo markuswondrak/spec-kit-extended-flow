@@ -115,19 +115,20 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
         self.assertIn('speckit_version: ">=1.1.3"', content)
         self.assertIn("id: validate-route", content)
         self.assertIn("type: decision", content)
-        explicit = content.index("id: explicit-route")
-        else_branch = content.index("\n    else:\n", explicit)
-        decision = content.index("type: decision")
-        self.assertLess(explicit, decision)
-        self.assertLess(else_branch, decision)
-        self.assertNotIn("type: decision", content[explicit:else_branch])
+        auto_route = content.index("id: auto-route")
+        auto_route_block = content[auto_route : content.index("id: dispatch-feature")]
+        self.assertIn("steps.validate-route.output.data.flow == ''", auto_route_block)
+        self.assertIn("type: decision", auto_route_block)
         self.assertIn("id: route-gate", content)
         self.assertIn("options: [feature, bugfix, quick, abort]", content)
         self.assertIn("on_reject: abort", content)
-        self.assertIn("steps.route-gate.output.choice | default(steps.classify-flow.output.flow.choice)", content)
+        self.assertIn(
+            "steps.validate-route.output.data.flow | default(steps.route-gate.output.choice | default(steps.classify-flow.output.flow.choice))",
+            content,
+        )
         for child in ("spec-kit-feature-flow", "spec-kit-bugfix-flow", "spec-kit-quick-flow"):
             with self.subTest(child=child):
-                self.assertIn(f"workflow: {child}", content)
+                self.assertEqual(content.count(f"workflow: {child}"), 1)
 
     def test_quick_flow_uses_the_approved_plan_and_routes_review_failures_to_a_gate(self):
         workflow = (ROOT / "workflows" / "quick-flow.yml").read_text(encoding="utf-8")
@@ -219,7 +220,7 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
                 block = "\n".join(lines[index : index + 4])
                 self.assertIn("input:", block)
                 self.assertNotIn("inputs:", block)
-        self.assertEqual(workflow_step_count, 6)
+        self.assertEqual(workflow_step_count, 3)
 
 
 class SubAgentDelegationStaticContracts(unittest.TestCase):

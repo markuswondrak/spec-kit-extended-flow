@@ -62,50 +62,10 @@ steps:
     run: python3 .specify/presets/spec-kit-extended-flow/scripts/load-models.py "{{ context.run_id }}"
     output_format: json
 
-  - id: explicit-route
+  - id: auto-route
     type: if
-    condition: "{{ steps.validate-route.output.data.flow != '' }}"
+    condition: "{{ steps.validate-route.output.data.flow == '' }}"
     then:
-      - id: dispatch-explicit-feature
-        type: if
-        condition: "{{ steps.validate-route.output.data.flow == 'feature' }}"
-        then:
-          - id: run-explicit-feature
-            type: workflow
-            workflow: spec-kit-feature-flow
-            input:
-              spec: "{{ inputs.spec }}"
-              file: "{{ inputs.file }}"
-              issue: "{{ inputs.issue }}"
-              integration: "{{ inputs.integration }}"
-              model_config: "{{ inputs.model_config }}"
-      - id: dispatch-explicit-bugfix
-        type: if
-        condition: "{{ steps.validate-route.output.data.flow == 'bugfix' }}"
-        then:
-          - id: run-explicit-bugfix
-            type: workflow
-            workflow: spec-kit-bugfix-flow
-            input:
-              spec: "{{ inputs.spec }}"
-              file: "{{ inputs.file }}"
-              issue: "{{ inputs.issue }}"
-              integration: "{{ inputs.integration }}"
-              model_config: "{{ inputs.model_config }}"
-      - id: dispatch-explicit-quick
-        type: if
-        condition: "{{ steps.validate-route.output.data.flow == 'quick' }}"
-        then:
-          - id: run-explicit-quick
-            type: workflow
-            workflow: spec-kit-quick-flow
-            input:
-              spec: "{{ inputs.spec }}"
-              file: "{{ inputs.file }}"
-              issue: "{{ inputs.issue }}"
-              integration: "{{ inputs.integration }}"
-              model_config: "{{ inputs.model_config }}"
-    else:
       - id: classify-flow
         type: decision
         state:
@@ -131,44 +91,44 @@ steps:
             options: [feature, bugfix, quick, abort]
             on_reject: abort
 
-      - id: dispatch-selected-feature
-        type: if
-        condition: "{{ (steps.route-gate.output.choice | default(steps.classify-flow.output.flow.choice)) == 'feature' }}"
-        then:
-          - id: run-selected-feature
-            type: workflow
-            workflow: spec-kit-feature-flow
-            input:
-              spec: "{{ inputs.spec }}"
-              file: "{{ inputs.file }}"
-              issue: "{{ inputs.issue }}"
-              integration: "{{ inputs.integration }}"
-              model_config: "{{ inputs.model_config }}"
+  - id: dispatch-feature
+    type: if
+    condition: "{{ (steps.validate-route.output.data.flow | default(steps.route-gate.output.choice | default(steps.classify-flow.output.flow.choice))) == 'feature' }}"
+    then:
+      - id: run-feature
+        type: workflow
+        workflow: spec-kit-feature-flow
+        input:
+          spec: "{{ inputs.spec }}"
+          file: "{{ inputs.file }}"
+          issue: "{{ inputs.issue }}"
+          integration: "{{ inputs.integration }}"
+          model_config: "{{ inputs.model_config }}"
 
-      - id: dispatch-selected-bugfix
-        type: if
-        condition: "{{ (steps.route-gate.output.choice | default(steps.classify-flow.output.flow.choice)) == 'bugfix' }}"
-        then:
-          - id: run-selected-bugfix
-            type: workflow
-            workflow: spec-kit-bugfix-flow
-            input:
-              spec: "{{ inputs.spec }}"
-              file: "{{ inputs.file }}"
-              issue: "{{ inputs.issue }}"
-              integration: "{{ inputs.integration }}"
-              model_config: "{{ inputs.model_config }}"
+  - id: dispatch-bugfix
+    type: if
+    condition: "{{ (steps.validate-route.output.data.flow | default(steps.route-gate.output.choice | default(steps.classify-flow.output.flow.choice))) == 'bugfix' }}"
+    then:
+      - id: run-bugfix
+        type: workflow
+        workflow: spec-kit-bugfix-flow
+        input:
+          spec: "{{ inputs.spec }}"
+          file: "{{ inputs.file }}"
+          issue: "{{ inputs.issue }}"
+          integration: "{{ inputs.integration }}"
+          model_config: "{{ inputs.model_config }}"
 
-      - id: dispatch-selected-quick
-        type: if
-        condition: "{{ (steps.route-gate.output.choice | default(steps.classify-flow.output.flow.choice)) == 'quick' }}"
-        then:
-          - id: run-selected-quick
-            type: workflow
-            workflow: spec-kit-quick-flow
-            input:
-              spec: "{{ inputs.spec }}"
-              file: "{{ inputs.file }}"
-              issue: "{{ inputs.issue }}"
-              integration: "{{ inputs.integration }}"
-              model_config: "{{ inputs.model_config }}"
+  - id: dispatch-quick
+    type: if
+    condition: "{{ (steps.validate-route.output.data.flow | default(steps.route-gate.output.choice | default(steps.classify-flow.output.flow.choice))) == 'quick' }}"
+    then:
+      - id: run-quick
+        type: workflow
+        workflow: spec-kit-quick-flow
+        input:
+          spec: "{{ inputs.spec }}"
+          file: "{{ inputs.file }}"
+          issue: "{{ inputs.issue }}"
+          integration: "{{ inputs.integration }}"
+          model_config: "{{ inputs.model_config }}"
