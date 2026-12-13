@@ -12,11 +12,13 @@ SEMVER_PATTERN = re.compile(r"^v?([0-9]+)\.([0-9]+)\.([0-9]+)$")
 VERSION_PATTERN = re.compile(r'^(  version: )"[^"]+"', re.MULTILINE)
 WORKFLOW_FILES = (
     "workflows/workflow.yml",
+    "workflows/feature-flow.yml",
     "workflows/bugfix-workflow.yml",
     "workflows/quick-flow.yml",
 )
 BUNDLE_WORKFLOW_IDS = (
     '    - id: "spec-kit-extended-flow"\n',
+    '    - id: "spec-kit-feature-flow"\n',
     '    - id: "spec-kit-bugfix-flow"\n',
     '    - id: "spec-kit-quick-flow"\n',
 )
@@ -100,7 +102,7 @@ def update_bundle_component_versions(path: Path, version: str) -> None:
         if section == "workflows" and line in BUNDLE_WORKFLOW_IDS:
             lines[index + 1] = f'      version: "{version}"\n'
             updates += 1
-    if updates != 7:
+    if updates != 8:
         error("Failed to update preset, extension, and workflow versions in bundle.yml")
     path.write_text("".join(lines), encoding="utf-8")
 

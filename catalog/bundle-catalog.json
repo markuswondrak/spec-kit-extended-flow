@@ -8,18 +8,18 @@
       "id": "spec-kit-extended-flow",
       "version": "0.21.0",
       "role": "developer",
-      "description": "A complete agentic engineering pipeline: SDD workflow with the standard implement/converge loop, living documentation reconciliation, standard Spec-Kit bug flow, and a quick-change pipeline.",
+      "description": "A complete agentic engineering pipeline: entry router, SDD Feature Flow with the standard implement/converge loop, living documentation reconciliation, standard Spec-Kit bug flow, and a quick-change pipeline.",
       "author": "Markus Wondrak",
       "license": "MIT",
       "download_url": "https://github.com/markuswondrak/spec-kit-extended-flow/releases/download/v0.21.0/spec-kit-extended-flow-bundle-0.21.0.zip",
       "requires": {
-        "speckit_version": ">=0.11.2"
+        "speckit_version": ">=1.1.3"
       },
       "provides": {
         "extensions": 2,
         "presets": 2,
         "steps": 0,
-        "workflows": 3
+        "workflows": 4
       },
       "tags": [
         "qa",

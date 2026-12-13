@@ -19,6 +19,7 @@ RUNTIME_SCRIPTS = (
     "preserve-quick-review.py",
     "resolve-pr-template.py",
     "load-models.py",
+    "validate-route.py",
 )
 
 
@@ -32,7 +33,8 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
 
     def test_workflows_invoke_python_runtime_scripts_and_preserve_resolve_stdout_contract(self):
         expected = {
-            "workflow.yml": ("resolve-spec.py", "create-branch.py", "verify-spec.py", "check-converge.py", "load-models.py"),
+            "workflow.yml": ("resolve-spec.py", "load-models.py", "validate-route.py"),
+            "feature-flow.yml": ("resolve-spec.py", "create-branch.py", "verify-spec.py", "check-converge.py", "load-models.py"),
             "bugfix-workflow.yml": ("resolve-spec.py", "create-branch.py", "resolve-bug-context.py", "check-bug-verdict.py", "load-models.py"),
             "quick-flow.yml": ("resolve-spec.py", "create-branch.py", "init-quick.py", "extract-verdict.py", "load-models.py"),
         }
@@ -51,7 +53,7 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
         additional fallback deliberately leaves the integration's agent default
         in effect when neither config entry supplies a model.
         """
-        for workflow in ("workflow.yml", "bugfix-workflow.yml", "quick-flow.yml"):
+        for workflow in ("workflow.yml", "feature-flow.yml", "bugfix-workflow.yml", "quick-flow.yml"):
             content = (ROOT / "workflows" / workflow).read_text(encoding="utf-8")
             with self.subTest(workflow=workflow):
                 self.assertIn("id: load-models", content)
@@ -94,7 +96,9 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
         self.assertIn("on_reject: abort", content)
 
     def test_feature_flow_gates_between_analyze_and_implement(self):
-        content = (ROOT / "workflows" / "workflow.yml").read_text(encoding="utf-8")
+        content = (ROOT / "workflows" / "feature-flow.yml").read_text(encoding="utf-8")
+        self.assertIn('id: "spec-kit-feature-flow"', content)
+        self.assertIn('args: "{{ steps.resolve-spec.output.stdout }}"', content)
         analyze = content.index("command: speckit.analyze")
         gate = content.index("id: analyze-gate")
         implement = content.index("command: speckit.implement")
@@ -104,6 +108,26 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
         self.assertIn("type: gate", gate_block)
         self.assertIn("options: [approve, reject]", gate_block)
         self.assertIn("on_reject: abort", gate_block)
+
+    def test_router_workflow_contracts(self):
+        content = (ROOT / "workflows" / "workflow.yml").read_text(encoding="utf-8")
+        self.assertIn('id: "spec-kit-extended-flow"', content)
+        self.assertIn('speckit_version: ">=1.1.3"', content)
+        self.assertIn("id: validate-route", content)
+        self.assertIn("type: decision", content)
+        explicit = content.index("id: explicit-route")
+        else_branch = content.index("\n    else:\n", explicit)
+        decision = content.index("type: decision")
+        self.assertLess(explicit, decision)
+        self.assertLess(else_branch, decision)
+        self.assertNotIn("type: decision", content[explicit:else_branch])
+        self.assertIn("id: route-gate", content)
+        self.assertIn("options: [feature, bugfix, quick, abort]", content)
+        self.assertIn("on_reject: abort", content)
+        self.assertIn("steps.route-gate.output.choice | default(steps.classify-flow.output.flow.choice)", content)
+        for child in ("spec-kit-feature-flow", "spec-kit-bugfix-flow", "spec-kit-quick-flow"):
+            with self.subTest(child=child):
+                self.assertIn(f"workflow: {child}", content)
 
     def test_quick_flow_uses_the_approved_plan_and_routes_review_failures_to_a_gate(self):
         workflow = (ROOT / "workflows" / "quick-flow.yml").read_text(encoding="utf-8")
@@ -137,7 +161,7 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
         `/bin/sh -c` execute them as shell syntax (issue #11). Scripts read that
         data from the run directory instead.
         """
-        for workflow in ("workflow.yml", "bugfix-workflow.yml", "quick-flow.yml"):
+        for workflow in ("workflow.yml", "feature-flow.yml", "bugfix-workflow.yml", "quick-flow.yml"):
             content = (ROOT / "workflows" / workflow).read_text(encoding="utf-8")
             for line_number, line in enumerate(content.splitlines(), start=1):
                 stripped = line.strip()
@@ -177,12 +201,25 @@ class PythonRuntimeStaticContracts(unittest.TestCase):
             path.read_text(encoding="utf-8")
             for path in (
                 ROOT / "workflows/workflow.yml",
+                ROOT / "workflows/feature-flow.yml",
                 ROOT / "workflows/bugfix-workflow.yml",
                 ROOT / "workflows/quick-flow.yml",
                 ROOT / "commands/speckit.extendedflow.finish.md",
             )
         )
         self.assertNotIn("bash .specify/presets/spec-kit-extended-flow/scripts/", call_sites)
+
+    def test_workflow_steps_use_singular_input_key(self):
+        router = (ROOT / "workflows/workflow.yml").read_text(encoding="utf-8")
+        lines = router.splitlines()
+        workflow_step_count = 0
+        for index, line in enumerate(lines):
+            if line.strip() == "type: workflow":
+                workflow_step_count += 1
+                block = "\n".join(lines[index : index + 4])
+                self.assertIn("input:", block)
+                self.assertNotIn("inputs:", block)
+        self.assertEqual(workflow_step_count, 6)
 
 
 class SubAgentDelegationStaticContracts(unittest.TestCase):

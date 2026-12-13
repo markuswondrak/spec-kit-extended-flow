@@ -2,7 +2,7 @@
 
 Releases are cut from CI. The `Release bundle` workflow
 (`.github/workflows/release-preset.yml`) is triggered manually and releases the
-entire bundle — preset, extension, the three workflows, and the catalogs — under a
+entire bundle — preset, extension, the four workflows, and the catalogs — under a
 single version.
 
 ## Cut a release
@@ -26,8 +26,8 @@ The workflow, in order:
 2. Bumps **every** component to that version:
    - `preset.yml`, `extension.yml`, `bundle.yml`,
    - `bundle.yml` component pins (`extensions`, `presets`, `workflows`),
-   - `workflows/workflow.yml`, `workflows/bugfix-workflow.yml`,
-     `workflows/quick-flow.yml`.
+   - `workflows/workflow.yml`, `workflows/feature-flow.yml`,
+     `workflows/bugfix-workflow.yml`, `workflows/quick-flow.yml`.
 3. Regenerates the catalog artifacts and pins via `scripts/build-catalog.py`.
 4. Commits the bump and creates the annotated `v<version>` tag on the default branch.
 5. Verifies consistency with `scripts/check-release.py` (tag version == every

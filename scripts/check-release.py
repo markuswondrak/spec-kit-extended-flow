@@ -20,13 +20,14 @@ MANIFEST_FILES = (
 )
 WORKFLOW_FILES = {
     "workflows/workflow.yml": "spec-kit-extended-flow",
+    "workflows/feature-flow.yml": "spec-kit-feature-flow",
     "workflows/bugfix-workflow.yml": "spec-kit-bugfix-flow",
     "workflows/quick-flow.yml": "spec-kit-quick-flow",
 }
 BUNDLE_PINS = {
     "extensions": ("extendedflow",),
     "presets": ("spec-kit-extended-flow", "sub-agent-delegation", "analysis-report"),
-    "workflows": ("spec-kit-extended-flow", "spec-kit-bugfix-flow", "spec-kit-quick-flow"),
+    "workflows": ("spec-kit-extended-flow", "spec-kit-feature-flow", "spec-kit-bugfix-flow", "spec-kit-quick-flow"),
 }
 CATALOG_ENTRIES = (
     ("catalog/extension-catalog.json", "extensions", "extendedflow"),
@@ -35,7 +36,12 @@ CATALOG_ENTRIES = (
     ("catalog/preset-catalog.json", "presets", "analysis-report"),
     ("catalog/bundle-catalog.json", "bundles", "spec-kit-extended-flow"),
 )
-WORKFLOW_CATALOG_IDS = ("spec-kit-extended-flow", "spec-kit-bugfix-flow", "spec-kit-quick-flow")
+WORKFLOW_CATALOG_IDS = (
+    "spec-kit-extended-flow",
+    "spec-kit-feature-flow",
+    "spec-kit-bugfix-flow",
+    "spec-kit-quick-flow",
+)
 
 
 def info(message: str) -> None:

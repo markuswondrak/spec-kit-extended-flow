@@ -23,6 +23,7 @@ RUNTIME_SCRIPTS = (
     "preserve-quick-review.py",
     "resolve-pr-template.py",
     "load-models.py",
+    "validate-route.py",
 )
 
 ZIP_TIMESTAMP = (1980, 1, 1, 0, 0, 0)
@@ -120,6 +121,7 @@ def update_workflow_catalog(root: Path) -> None:
 
     workflow_files = {
         "spec-kit-extended-flow": "workflow.yml",
+        "spec-kit-feature-flow": "feature-flow.yml",
         "spec-kit-bugfix-flow": "bugfix-workflow.yml",
         "spec-kit-quick-flow": "quick-flow.yml",
     }

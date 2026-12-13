@@ -27,6 +27,7 @@ RUNTIME_SCRIPTS = {
     "preserve-quick-review.py",
     "resolve-pr-template.py",
     "load-models.py",
+    "validate-route.py",
 }
 
 
@@ -150,7 +151,7 @@ class MaintenanceScriptTests(unittest.TestCase):
             ).read_text(encoding="utf-8")
             workflows = {
                 name: (project / "workflows" / name).read_text(encoding="utf-8")
-                for name in ("workflow.yml", "bugfix-workflow.yml", "quick-flow.yml")
+                for name in ("workflow.yml", "feature-flow.yml", "bugfix-workflow.yml", "quick-flow.yml")
             }
             catalogs = {
                 name: json.loads((project / "catalog" / name).read_text(encoding="utf-8"))
@@ -174,7 +175,7 @@ class MaintenanceScriptTests(unittest.TestCase):
         self.assertIn('version: "1.2.3"', manifests["extension.yml"])
         self.assertIn('version: "1.2.3"', delegation_manifest)
         self.assertIn('version: "1.2.3"', analysis_manifest)
-        self.assertEqual(manifests["bundle.yml"].count('version: "1.2.3"'), 8)
+        self.assertEqual(manifests["bundle.yml"].count('version: "1.2.3"'), 9)
         self.assertIn('version: "1.0.0"', manifests["bundle.yml"])
         for name, contents in workflows.items():
             self.assertIn('version: "1.2.3"', contents)
@@ -183,7 +184,12 @@ class MaintenanceScriptTests(unittest.TestCase):
         self.assertEqual(catalogs["preset-catalog.json"]["presets"]["sub-agent-delegation"]["version"], "1.2.3")
         self.assertEqual(catalogs["preset-catalog.json"]["presets"]["analysis-report"]["version"], "1.2.3")
         self.assertEqual(catalogs["bundle-catalog.json"]["bundles"]["spec-kit-extended-flow"]["version"], "1.2.3")
-        for workflow_id in ("spec-kit-extended-flow", "spec-kit-bugfix-flow", "spec-kit-quick-flow"):
+        for workflow_id in (
+            "spec-kit-extended-flow",
+            "spec-kit-feature-flow",
+            "spec-kit-bugfix-flow",
+            "spec-kit-quick-flow",
+        ):
             self.assertEqual(catalogs["workflow-catalog.json"]["workflows"][workflow_id]["version"], "1.2.3")
         self.assertEqual(checked.returncode, 0)
         self.assertEqual(mismatched.returncode, 1)

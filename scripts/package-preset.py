@@ -21,6 +21,7 @@ RUNTIME_SCRIPTS = (
     "preserve-quick-review.py",
     "resolve-pr-template.py",
     "load-models.py",
+    "validate-route.py",
 )
 
 REQUIRED_PATHS = (
@@ -29,6 +30,7 @@ REQUIRED_PATHS = (
     "bundle.yml",
     "model.config.json",
     "workflows/workflow.yml",
+    "workflows/feature-flow.yml",
     "workflows/bugfix-workflow.yml",
     "workflows/quick-flow.yml",
     "commands/speckit.extendedflow.documentation-init.md",
@@ -108,6 +110,7 @@ def main() -> int:
             "bundle.yml",
             "model.config.json",
             "workflows/workflow.yml",
+            "workflows/feature-flow.yml",
             "workflows/bugfix-workflow.yml",
             "workflows/quick-flow.yml",
             "README.md",

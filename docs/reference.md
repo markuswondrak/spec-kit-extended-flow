@@ -51,6 +51,7 @@ This split exists because Spec-Kit's architecture reserves commands for extensio
 | Resolve bug context | `scripts/resolve-bug-context.py` | Records the standard bug extension's active directory in `feature.json` |
 | Check bug verdict | `scripts/check-bug-verdict.py` | Requires a `verified` result in the standard bug test report |
 | Load models | `scripts/load-models.py` | Resolves the per-step model config into `load-models.output.data` |
+| Validate route | `scripts/validate-route.py` | Validates router `flow` / `confidence_threshold` inputs and safely loads optional `docs/architecture/overview.md` and `AGENTS.md` context |
 
 ### Downstream Runtime
 

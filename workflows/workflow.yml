@@ -2,30 +2,40 @@ schema_version: "1.0"
 
 workflow:
   id: "spec-kit-extended-flow"
-  name: "Spec-Kit Extended Flow — Feature Flow"
+  name: "Spec-Kit Extended Flow — Router"
   version: "0.21.0"
   author: "Markus Wondrak"
-  description: "The Feature Flow: SDD lifecycle with a Spec-Kit convergence loop and documentation reconciliation. Runs specification, planning, tasks, a consistency analysis, implementation, implement/converge iterations until converged, and documentation reconciliation. When started from a GitHub issue, automatically creates a feature branch, cleans up temporary files, and opens a pull request."
+  description: "Entry router for Spec-Kit Extended Flow. Validates optional routing overrides, classifies the request with the decision step when flow is omitted, pauses at a confidence gate on low or missing confidence, and dispatches to spec-kit-feature-flow, spec-kit-bugfix-flow, or spec-kit-quick-flow."
 
 requires:
-  speckit_version: ">=0.11.2"
+  speckit_version: ">=1.1.3"
 
 inputs:
   spec:
     type: string
     required: false
     default: ""
-    prompt: "What to build. A plain-text description of the feature or change."
+    prompt: "What to build, fix, or change. A plain-text description of the request."
   file:
     type: string
     required: false
     default: ""
-    prompt: "Path to a spec file (e.g., ./specs/feature.md). The file contents will be used as the specification."
+    prompt: "Path to a spec, bug report, or change description file."
   issue:
     type: string
     required: false
     default: ""
-    prompt: "GitHub issue number from this repository (e.g., 42). The issue title, body, and comments will be used as the specification."
+    prompt: "GitHub issue number from this repository (e.g., 42)."
+  flow:
+    type: string
+    required: false
+    default: ""
+    prompt: "Optional explicit flow override: feature, bugfix, or quick (empty = auto-route)."
+  confidence_threshold:
+    type: string
+    required: false
+    default: "0.8"
+    prompt: "Minimum decision confidence required to auto-dispatch without pausing at route-gate (0.0 to 1.0)."
   integration:
     type: string
     required: false
@@ -36,7 +46,13 @@ inputs:
     required: false
     default: ""
     prompt: "Path to a per-step model config JSON (defaults to ./model.config.json, then the preset default)"
+
 steps:
+  - id: validate-route
+    type: shell
+    run: python3 .specify/presets/spec-kit-extended-flow/scripts/validate-route.py "{{ context.run_id }}"
+    output_format: json
+
   - id: resolve-spec
     type: shell
     run: python3 .specify/presets/spec-kit-extended-flow/scripts/resolve-spec.py "{{ context.run_id }}"
@@ -46,105 +62,113 @@ steps:
     run: python3 .specify/presets/spec-kit-extended-flow/scripts/load-models.py "{{ context.run_id }}"
     output_format: json
 
-  - id: create-branch
+  - id: explicit-route
     type: if
-    condition: "{{ inputs.issue != '' }}"
+    condition: "{{ steps.validate-route.output.data.flow != '' }}"
     then:
-      - id: branch
-        type: shell
-        run: python3 .specify/presets/spec-kit-extended-flow/scripts/create-branch.py "{{ context.run_id }}"
-
-  - id: specify
-    command: speckit.specify
-    integration: "{{ inputs.integration }}"
-    model: "{{ steps.load-models.output.data.specify.model | default(steps.load-models.output.data.default.model) }}"
-    input:
-      args: "{{ steps.resolve-spec.output.stdout }}"
-
-  - id: verify-spec
-    type: shell
-    run: python3 .specify/presets/spec-kit-extended-flow/scripts/verify-spec.py
-
-  - id: spec-gate
-    type: gate
-    message: "Review the generated specification. Approve to continue to planning, or reject to stop and edit the spec."
-    options: [approve, reject]
-    on_reject: abort
-
-  - id: plan
-    command: speckit.plan
-    integration: "{{ inputs.integration }}"
-    model: "{{ steps.load-models.output.data.plan.model | default(steps.load-models.output.data.default.model) }}"
-    input:
-      args: "Infer the technical approach from the existing project. Reuse the current stack, architecture, test strategy, and quality constraints. Only introduce new dependencies, services, or infrastructure when required by the spec; document unresolved decisions as NEEDS CLARIFICATION."
-
-  - id: plan-gate
-    type: gate
-    message: "Review the generated implementation plan. Approve to create tasks, or reject to stop and edit the plan."
-    options: [approve, reject]
-    on_reject: abort
-
-  - id: tasks
-    command: speckit.tasks
-    integration: "{{ inputs.integration }}"
-    model: "{{ steps.load-models.output.data.tasks.model | default(steps.load-models.output.data.default.model) }}"
-
-  - id: analyze
-    command: speckit.analyze
-    integration: "{{ inputs.integration }}"
-    model: "{{ steps.load-models.output.data.analyze.model | default(steps.load-models.output.data.default.model) }}"
-
-  - id: analyze-gate
-    type: gate
-    message: "Review the consistency analysis written to analysis.md in the feature directory. Approve to start implementation, or reject to stop and fix the spec, plan, or tasks first."
-    options: [approve, reject]
-    on_reject: abort
-
-  - id: implement
-    command: speckit.implement
-    integration: "{{ inputs.integration }}"
-    model: "{{ steps.load-models.output.data.implement.model | default(steps.load-models.output.data.default.model) }}"
-
-  - id: converge-loop
-    type: do-while
-    condition: "{{ steps.converge-check.output.stdout | contains('TASKS_APPENDED') }}"
-    max_iterations: 5
-    steps:
-      - id: converge-snapshot
-        type: shell
-        run: python3 .specify/presets/spec-kit-extended-flow/scripts/check-converge.py snapshot "{{ context.run_id }}"
-      - id: converge
-        command: speckit.converge
-        integration: "{{ inputs.integration }}"
-        model: "{{ steps.load-models.output.data.converge.model | default(steps.load-models.output.data.default.model) }}"
-      - id: converge-check
-        type: shell
-        run: python3 .specify/presets/spec-kit-extended-flow/scripts/check-converge.py check "{{ context.run_id }}"
-      - id: converge-implement
+      - id: dispatch-explicit-feature
         type: if
-        condition: "{{ steps.converge-check.output.stdout | contains('TASKS_APPENDED') }}"
+        condition: "{{ steps.validate-route.output.data.flow == 'feature' }}"
         then:
-          - id: converge-implement-run
-            command: speckit.implement
-            integration: "{{ inputs.integration }}"
-            model: "{{ steps.load-models.output.data.converge-implement-run.model | default(steps.load-models.output.data.default.model) }}"
+          - id: run-explicit-feature
+            type: workflow
+            workflow: spec-kit-feature-flow
+            input:
+              spec: "{{ inputs.spec }}"
+              file: "{{ inputs.file }}"
+              issue: "{{ inputs.issue }}"
+              integration: "{{ inputs.integration }}"
+              model_config: "{{ inputs.model_config }}"
+      - id: dispatch-explicit-bugfix
+        type: if
+        condition: "{{ steps.validate-route.output.data.flow == 'bugfix' }}"
+        then:
+          - id: run-explicit-bugfix
+            type: workflow
+            workflow: spec-kit-bugfix-flow
+            input:
+              spec: "{{ inputs.spec }}"
+              file: "{{ inputs.file }}"
+              issue: "{{ inputs.issue }}"
+              integration: "{{ inputs.integration }}"
+              model_config: "{{ inputs.model_config }}"
+      - id: dispatch-explicit-quick
+        type: if
+        condition: "{{ steps.validate-route.output.data.flow == 'quick' }}"
+        then:
+          - id: run-explicit-quick
+            type: workflow
+            workflow: spec-kit-quick-flow
+            input:
+              spec: "{{ inputs.spec }}"
+              file: "{{ inputs.file }}"
+              issue: "{{ inputs.issue }}"
+              integration: "{{ inputs.integration }}"
+              model_config: "{{ inputs.model_config }}"
+    else:
+      - id: classify-flow
+        type: decision
+        state:
+          request: "{{ steps.resolve-spec.output.stdout }}"
+          architecture_overview: "{{ steps.validate-route.output.data.architecture_overview }}"
+          constraints: "{{ steps.validate-route.output.data.constraints }}"
+        questions:
+          flow:
+            type: choice
+            instructions: Choose the best workflow for this request.
+            criteria:
+              feature: New functionality, architectural change, or multi-step work needing a spec and plan.
+              bugfix: Existing behavior is broken and needs a targeted fix and verification.
+              quick: Trivial, well-defined change (e.g. label rename, small text/config tweak) needing no spec or tasks.
 
-  - id: stop-on-not-converged
-    type: if
-    condition: "{{ steps.converge-check.output.stdout | contains('TASKS_APPENDED') }}"
-    then:
-      - id: not-converged
-        type: shell
-        run: "echo 'speckit.converge still reported remaining work after the maximum number of iterations. Inspect the appended tasks in tasks.md and run the Feature Flow again.' >&2; exit 1"
+      - id: check-confidence
+        type: if
+        condition: "{{ not steps.classify-flow.output.flow.confidence or steps.classify-flow.output.flow.confidence <= steps.validate-route.output.data.confidence_threshold }}"
+        then:
+          - id: route-gate
+            type: gate
+            message: "Suggested flow: {{ steps.classify-flow.output.flow.choice }} (confidence: {{ steps.classify-flow.output.flow.confidence | default('missing') }}, threshold: {{ steps.validate-route.output.data.confidence_threshold }}). Choose which workflow to run or abort."
+            options: [feature, bugfix, quick, abort]
+            on_reject: abort
 
-  - id: documentation
-    command: speckit.extendedflow.documentation
-    integration: "{{ inputs.integration }}"
-    model: "{{ steps.load-models.output.data.documentation.model | default(steps.load-models.output.data.default.model) }}"
+      - id: dispatch-selected-feature
+        type: if
+        condition: "{{ (steps.route-gate.output.choice | default(steps.classify-flow.output.flow.choice)) == 'feature' }}"
+        then:
+          - id: run-selected-feature
+            type: workflow
+            workflow: spec-kit-feature-flow
+            input:
+              spec: "{{ inputs.spec }}"
+              file: "{{ inputs.file }}"
+              issue: "{{ inputs.issue }}"
+              integration: "{{ inputs.integration }}"
+              model_config: "{{ inputs.model_config }}"
 
-  - id: finish
-    command: speckit.extendedflow.finish
-    integration: "{{ inputs.integration }}"
-    model: "{{ steps.load-models.output.data.finish.model | default(steps.load-models.output.data.default.model) }}"
-    input:
-      args: "{{ context.run_id }}"
+      - id: dispatch-selected-bugfix
+        type: if
+        condition: "{{ (steps.route-gate.output.choice | default(steps.classify-flow.output.flow.choice)) == 'bugfix' }}"
+        then:
+          - id: run-selected-bugfix
+            type: workflow
+            workflow: spec-kit-bugfix-flow
+            input:
+              spec: "{{ inputs.spec }}"
+              file: "{{ inputs.file }}"
+              issue: "{{ inputs.issue }}"
+              integration: "{{ inputs.integration }}"
+              model_config: "{{ inputs.model_config }}"
+
+      - id: dispatch-selected-quick
+        type: if
+        condition: "{{ (steps.route-gate.output.choice | default(steps.classify-flow.output.flow.choice)) == 'quick' }}"
+        then:
+          - id: run-selected-quick
+            type: workflow
+            workflow: spec-kit-quick-flow
+            input:
+              spec: "{{ inputs.spec }}"
+              file: "{{ inputs.file }}"
+              issue: "{{ inputs.issue }}"
+              integration: "{{ inputs.integration }}"
+              model_config: "{{ inputs.model_config }}"

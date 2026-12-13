@@ -10,7 +10,22 @@ The bundle also installs the `analysis-report` preset, which wraps `speckit.anal
 
 The bundle also installs the `sub-agent-delegation` preset, which prepends a mechanism-neutral delegation preamble to the parallelizable core commands. It lets agents run independent work (research unknowns, `[P]` tasks, analyze passes, issue creation) in parallel using whatever delegation capability the active backend exposes, falling back to sequential execution only when no sub-agent primitive exists. See [Reference](reference.md#sub-agent-delegation).
 
-## Feature Flow
+## Router (`spec-kit-extended-flow`)
+
+`workflows/workflow.yml` is the entry router (`requires.speckit_version: ">=1.1.3"`). It validates routing inputs and optional project context via `scripts/validate-route.py`, then either dispatches directly when `flow` is set (`feature`, `bugfix`, or `quick`) or runs a `decision` step (`classify-flow`) when `flow` is empty.
+
+| Step | Type | Description |
+|------|------|-------------|
+| `resolve-spec` | shell | Resolves `spec`/`file`/`issue` from the run directory |
+| `load-models` | shell | Loads per-step model overrides from `model.config.json` |
+| `validate-route` | shell | Validates `flow` and `confidence_threshold`; optionally loads `docs/architecture/overview.md` and `AGENTS.md` |
+| `classify-flow` | decision | *(auto-route only)* Chooses `feature`, `bugfix`, or `quick` using `spec-kit-decision-step` |
+| `route-gate` | gate | *(low or missing confidence only)* Lets the operator pick `[feature, bugfix, quick, abort]` |
+| `dispatch-*` | workflow | Dispatches raw inputs to `spec-kit-feature-flow`, `spec-kit-bugfix-flow`, or `spec-kit-quick-flow` |
+
+Auto-routing requires installing the decision step: `specify workflow step add decision --from <release-zip>`. Passing `--input flow=feature|bugfix|quick` skips `classify-flow` with no decision call.
+
+## Feature Flow (`spec-kit-feature-flow`)
 
 The SDD lifecycle for new features. Generates spec, plan, and tasks, runs a consistency analysis reviewed at a human gate, implements the tasks, iterates through Spec-Kit's standard implement/converge loop, reconciles documentation, and ships a PR.
 
