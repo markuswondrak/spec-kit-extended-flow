@@ -1,6 +1,6 @@
 id: extendedflow
 name: Spec-Kit Extended Flow helpers
-version: "0.21.0"
+version: "0.22.0"
 description: Resolve per-step model and reasoning effort from run inputs and model.config.json.
 functions:
   - name: xf_model
