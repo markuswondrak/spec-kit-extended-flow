@@ -349,3 +349,49 @@ class WorkflowIntegrationContract(unittest.TestCase):
             with self.subTest(workflow=workflow.name):
                 text = workflow.read_text(encoding="utf-8")
                 self.assertEqual(re.findall(r"^  integrations:", text, re.MULTILINE), [])
+
+    def test_every_gate_declares_a_verdict_input(self):
+        """Every gate binds a declared string verdict_input, and the router forwards child verdict inputs."""
+        expected = {
+            "workflow.yml": (("route-gate", "route_verdict"),),
+            "feature-flow.yml": (
+                ("spec-gate", "spec_verdict"),
+                ("plan-gate", "plan_verdict"),
+                ("analyze-gate", "analyze_verdict"),
+            ),
+            "bugfix-workflow.yml": (("assessment-gate", "assessment_verdict"),),
+            "quick-flow.yml": (
+                ("quick-plan-gate", "quick_plan_verdict"),
+                ("quick-review-resolution", "quick_review_verdict"),
+            ),
+        }
+        for workflow, gates in expected.items():
+            text = (ROOT / "workflows" / workflow).read_text(encoding="utf-8")
+            with self.subTest(workflow=workflow):
+                self.assertEqual(len(re.findall(r"type:\s*gate\b", text)), len(gates))
+            for gate_id, verdict_input in gates:
+                with self.subTest(workflow=workflow, gate=gate_id):
+                    self.assertIn(
+                        f"\n  {verdict_input}:\n    type: string\n    required: false\n    default: \"\"\n",
+                        text,
+                    )
+                    self.assertIn(f"verdict_input: {verdict_input}", text)
+
+        router = (ROOT / "workflows" / "workflow.yml").read_text(encoding="utf-8")
+        for verdict_input in (
+            "spec_verdict",
+            "plan_verdict",
+            "analyze_verdict",
+            "assessment_verdict",
+            "quick_plan_verdict",
+            "quick_review_verdict",
+        ):
+            with self.subTest(forwarded=verdict_input):
+                self.assertIn(
+                    f"\n  {verdict_input}:\n    type: string\n    required: false\n    default: \"\"\n",
+                    router,
+                )
+                self.assertEqual(
+                    router.count(f'          {verdict_input}: "{{{{ inputs.{verdict_input} }}}}"'),
+                    1,
+                )
