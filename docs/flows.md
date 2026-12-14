@@ -22,7 +22,7 @@ The bundle also installs the `sub-agent-delegation` preset, which prepends a mec
 | `route-gate` | gate | *(low or missing confidence only)* Lets the operator pick `[feature, bugfix, quick, abort]` |
 | `dispatch-*` | workflow | Dispatches raw inputs to `spec-kit-feature-flow`, `spec-kit-bugfix-flow`, or `spec-kit-quick-flow` |
 
-Auto-routing requires installing the decision step: `specify workflow step add decision --from <release-zip>`. Passing `--input flow=feature|bugfix|quick` skips `classify-flow` with no decision call.
+Auto-routing requires [spec-kit-decision-step](https://github.com/markuswondrak/spec-kit-decision-step) installed and configured (backend and API key — see its [Installation](https://github.com/markuswondrak/spec-kit-decision-step#installation) and [Configuration](https://github.com/markuswondrak/spec-kit-decision-step#configuration-and-operations) docs). Passing `--input flow=feature|bugfix|quick` skips `classify-flow` with no decision call.
 
 ## Feature Flow (`spec-kit-feature-flow`)
 
