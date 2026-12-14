@@ -3,7 +3,7 @@ schema_version: "1.0"
 workflow:
   id: "spec-kit-extended-flow"
   name: "Spec-Kit Extended Flow — Router"
-  version: "0.22.0"
+  version: "0.23.0"
   author: "Markus Wondrak"
   description: "Entry router for Spec-Kit Extended Flow. Validates optional routing overrides, classifies the request with the decision step when flow is omitted, pauses at a confidence gate on low or missing confidence, and dispatches to spec-kit-feature-flow, spec-kit-bugfix-flow, or spec-kit-quick-flow."
 
