@@ -273,7 +273,7 @@ In addition to `spec`, `file`, `issue`, `integration`, `model_config`, `model`, 
 | `flow` | String | `""` | Optional override: `feature`, `bugfix`, or `quick`. Empty auto-routes via the `decision` step. |
 | `confidence_threshold` | String | `"0.8"` | Float in `[0.0, 1.0]`. Missing or `<=` confidence pauses at `route-gate`. |
 
-Optional routing context is read safely from `docs/architecture/overview.md` and `AGENTS.md` when present (missing files are ignored). Auto-routing requires the decision step (`specify workflow step add decision --from <release-zip>`).
+Optional routing context is read safely from `docs/architecture/overview.md` and `AGENTS.md` when present (missing files are ignored). Auto-routing requires [spec-kit-decision-step](https://github.com/markuswondrak/spec-kit-decision-step) installed and configured — see its [Installation](https://github.com/markuswondrak/spec-kit-decision-step#installation) and [Configuration](https://github.com/markuswondrak/spec-kit-decision-step#configuration-and-operations) docs for backend and API key setup.
 
 ### Prerequisites
 

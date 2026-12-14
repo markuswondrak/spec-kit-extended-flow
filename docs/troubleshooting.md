@@ -44,7 +44,9 @@ specify extension enable git
 
 **Command step fails with `xf_model: Model config ...`:** `model.config.json` (or the file passed as `model_config`) is invalid: not JSON, not an object, an entry that is not an object, or a non-string `model` / `reasoning_effort`. Fix the file and re-run.
 
-**Router decision step missing or incompatible:** The router requires the decision step installed via `specify workflow step add decision --from <release-zip>`.
+**Router decision step missing or incompatible:** Auto-routing requires [spec-kit-decision-step](https://github.com/markuswondrak/spec-kit-decision-step#installation).
+
+**Router fails in `classify-flow` (backend / API key error, e.g. `jev backend requires an API key in environment variable 'TYPESAFE_API_KEY'`):** The `decision` step needs a configured backend and credentials — see [spec-kit-decision-step Troubleshooting](https://github.com/markuswondrak/spec-kit-decision-step#troubleshooting) and [Configuration](https://github.com/markuswondrak/spec-kit-decision-step#configuration-and-operations). To bypass auto-routing without configuring a decision backend, pass `--input flow=feature|bugfix|quick` (or run the child workflow directly).
 
 **Workflow not found by ID:** Install it: `specify workflow add .specify/presets/spec-kit-extended-flow/workflows/workflow.yml` (and `feature-flow.yml` for the Feature Flow child workflow).
 
