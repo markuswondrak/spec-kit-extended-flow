@@ -46,6 +46,11 @@ inputs:
     required: false
     default: ""
     prompt: "Reasoning effort for every command step of this run (overrides model.config.json; empty = use the config)"
+  assessment_verdict:
+    type: string
+    required: false
+    default: ""
+    prompt: "Non-interactive verdict for assessment-gate: approve or reject (empty = prompt/pause)."
 
 steps:
   - id: resolve-spec
@@ -77,6 +82,7 @@ steps:
     message: "Review the generated bug assessment in .specify/bugs/<slug>/assessment.md. Approve to continue to the fix, or reject to stop."
     options: [approve, reject]
     on_reject: abort
+    verdict_input: assessment_verdict
 
   - id: bug-fix
     command: speckit.bug.fix

@@ -56,6 +56,41 @@ inputs:
     required: false
     default: ""
     prompt: "Reasoning effort for every command step of this run (overrides model.config.json; empty = use the config)"
+  route_verdict:
+    type: string
+    required: false
+    default: ""
+    prompt: "Non-interactive verdict for route-gate: feature, bugfix, quick, or abort (empty = prompt/pause)."
+  spec_verdict:
+    type: string
+    required: false
+    default: ""
+    prompt: "Non-interactive verdict for spec-gate in Feature Flow: approve or reject (empty = prompt/pause)."
+  plan_verdict:
+    type: string
+    required: false
+    default: ""
+    prompt: "Non-interactive verdict for plan-gate in Feature Flow: approve or reject (empty = prompt/pause)."
+  analyze_verdict:
+    type: string
+    required: false
+    default: ""
+    prompt: "Non-interactive verdict for analyze-gate in Feature Flow: approve or reject (empty = prompt/pause)."
+  assessment_verdict:
+    type: string
+    required: false
+    default: ""
+    prompt: "Non-interactive verdict for assessment-gate in Bugfix Flow: approve or reject (empty = prompt/pause)."
+  quick_plan_verdict:
+    type: string
+    required: false
+    default: ""
+    prompt: "Non-interactive verdict for quick-plan-gate in Quick Flow: approve or reject (empty = prompt/pause)."
+  quick_review_verdict:
+    type: string
+    required: false
+    default: ""
+    prompt: "Non-interactive verdict for quick-review-resolution in Quick Flow: ship-partial, escalate, or abort (empty = prompt/pause)."
 
 steps:
   - id: validate-route
@@ -95,6 +130,7 @@ steps:
             message: "Suggested flow: {{ steps.classify-flow.output.flow.choice }} (confidence: {{ steps.classify-flow.output.flow.confidence | default('missing') }}, threshold: {{ steps.validate-route.output.data.confidence_threshold }}). Choose which workflow to run or abort."
             options: [feature, bugfix, quick, abort]
             on_reject: abort
+            verdict_input: route_verdict
 
   - id: dispatch-feature
     type: if
@@ -111,6 +147,9 @@ steps:
           model_config: "{{ inputs.model_config }}"
           model: "{{ inputs.model }}"
           reasoning_effort: "{{ inputs.reasoning_effort }}"
+          spec_verdict: "{{ inputs.spec_verdict }}"
+          plan_verdict: "{{ inputs.plan_verdict }}"
+          analyze_verdict: "{{ inputs.analyze_verdict }}"
 
   - id: dispatch-bugfix
     type: if
@@ -127,6 +166,7 @@ steps:
           model_config: "{{ inputs.model_config }}"
           model: "{{ inputs.model }}"
           reasoning_effort: "{{ inputs.reasoning_effort }}"
+          assessment_verdict: "{{ inputs.assessment_verdict }}"
 
   - id: dispatch-quick
     type: if
@@ -143,3 +183,5 @@ steps:
           model_config: "{{ inputs.model_config }}"
           model: "{{ inputs.model }}"
           reasoning_effort: "{{ inputs.reasoning_effort }}"
+          quick_plan_verdict: "{{ inputs.quick_plan_verdict }}"
+          quick_review_verdict: "{{ inputs.quick_review_verdict }}"
